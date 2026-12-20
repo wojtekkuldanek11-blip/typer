@@ -10,6 +10,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
   const stake = Number(String(slip.stake).replace(",", ".")) || 0;
   const ret = stake * total;
   const tooMuch = balance !== null && stake > balance;
+  const sameGame = new Set(slip.items.map((i) => i.event_id)).size < slip.items.length;
 
   return (
     <section className="card overflow-hidden">
@@ -18,7 +19,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
           <Ticket size={18} className="text-accent" /> Kupon
           {slip.items.length ? (
             <span className="rounded-full bg-panel2 px-2 py-0.5 text-xs text-mute">
-              {slip.items.length > 1 ? `AKO · ${slip.items.length}` : "Pojedynczy"}
+              {slip.items.length > 1 ? `${sameGame ? "Kreator / AKO" : "AKO"} · ${slip.items.length}` : "Pojedynczy"}
             </span>
           ) : null}
         </div>
@@ -69,6 +70,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
               <div className="flex justify-between text-mute"><span>Możliwy zwrot</span><span className="num text-lg font-bold text-accent">{fmtMoney(ret)}</span></div>
               <div className="flex justify-between text-xs text-mute"><span>Zysk netto</span><span className="num">{fmtMoney(ret - stake)}</span></div>
             </div>
+            {sameGame ? <div className="rounded-lg bg-panel2 px-3 py-2 text-[11px] leading-snug text-mute">Kilka typów z jednego meczu: kurs łączny to iloczyn kursów. Prawdziwy bukmacher w kreatorze zakładów dałby zwykle niższy kurs, bo te zdarzenia są ze sobą powiązane.</div> : null}
             {tooMuch ? <div className="text-xs text-loss">Stawka większa niż saldo ({fmtMoney(balance ?? 0)}).</div> : null}
             {slip.pendingChanges ? <div className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">Kursy się zmieniły. Sprawdź nowe wartości i potwierdź jeszcze raz.</div> : null}
             <button className="btn-primary w-full" disabled={slip.placing || !stake || tooMuch} onClick={slip.place}>

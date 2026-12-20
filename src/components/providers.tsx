@@ -4,6 +4,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { DEFAULT_SETTINGS, sanitizeSettings, type UserSettings } from "@/lib/settings";
 import { postJson } from "@/lib/hooks";
 import { fmtMoney } from "@/lib/format";
+import { selectionSlot } from "@/lib/slots";
 
 /* ------------------------- Aplikacja: saldo, ustawienia, toasty ------------------------- */
 
@@ -196,11 +197,12 @@ function SlipProvider({ children }: { children: ReactNode }) {
     setPendingChanges(false);
     setItems((list) => {
       if (list.some((x) => x.key === it.key)) return list.filter((x) => x.key !== it.key);
-      const sameEvent = list.findIndex((x) => x.event_id === it.event_id);
-      if (sameEvent >= 0) {
+      const slot = selectionSlot(it.event_id, it.market_key, it.pick);
+      const clash = list.findIndex((x) => selectionSlot(x.event_id, x.market_key, x.pick) === slot);
+      if (clash >= 0) {
         const copy = [...list];
-        copy[sameEvent] = it;
-        toast("Zamieniono typ – jeden typ z meczu na kuponie AKO", "info");
+        copy[clash] = it;
+        toast("Zamieniono typ – te dwa typy wykluczają się nawzajem", "info");
         return copy;
       }
       return [...list, it];
