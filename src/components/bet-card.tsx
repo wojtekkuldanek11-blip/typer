@@ -32,7 +32,7 @@ export function BetCard({ bet, live }: { bet: BetRow; live?: Map<string, MatchEv
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs text-mute">
           <StatusBadge status={bet.status} />
-          <span>{bet.kind === "acca" ? `AKO · ${bet.bet_selections.length}` : "Pojedynczy"}</span>
+          <span>{bet.kind === "acca" ? `${new Set(bet.bet_selections.map((x) => x.event_id)).size < bet.bet_selections.length ? "Kreator / AKO" : "AKO"} · ${bet.bet_selections.length}` : "Pojedynczy"}</span>
           <span>· {fmtDateTime(bet.placed_at)}</span>
         </div>
         {canCancel ? (
@@ -63,13 +63,16 @@ export function BetCard({ bet, live }: { bet: BetRow; live?: Map<string, MatchEv
                   )}
                 </div>
               </div>
-              <span className="num pt-0.5 text-sm font-semibold">{fmtOdds(s.odds)}</span>
+              <span className="num pt-0.5 text-sm font-semibold">{fmtOdds(s.book_odds ?? s.odds)}</span>
             </li>
           );
         })}
       </ul>
       <footer className="grid grid-cols-3 gap-2 border-t border-line bg-panel2/40 px-4 py-2.5 text-xs">
-        <div><div className="text-mute">Stawka</div><div className="num text-sm font-semibold">{fmtMoney(bet.stake)}</div></div>
+        <div>
+          <div className="text-mute">Stawka</div><div className="num text-sm font-semibold">{fmtMoney(bet.stake)}</div>
+          {bet.stake_net !== null && bet.stake_net < bet.stake && bet.status !== "cancelled" ? <div className="num text-[11px] text-mute">w grze {fmtMoney(bet.stake_net)}</div> : null}
+        </div>
         <div><div className="text-mute">Kurs</div><div className="num text-sm font-semibold">{fmtOdds(bet.total_odds)}</div></div>
         <div className="text-right">
           {bet.status === "pending" ? (
@@ -77,9 +80,10 @@ export function BetCard({ bet, live }: { bet: BetRow; live?: Map<string, MatchEv
           ) : (
             <><div className="text-mute">{bet.status === "won" ? "Zwrot" : "Wynik"}</div>
               <div className={`num text-sm font-semibold ${net! > 0 ? "text-win" : net! < 0 ? "text-loss" : "text-mute"}`}>
-                {bet.status === "won" ? fmtMoney(bet.payout) : net! < 0 ? `−${fmtMoney(-net!)}` : "0,00"}
+                {bet.status === "won" || bet.status === "void" ? fmtMoney(bet.payout) : net! < 0 ? `−${fmtMoney(-net!)}` : "0,00"}
               </div>
-              {bet.status === "won" ? <div className="num text-[11px] text-win">zysk +{fmtMoney(net!)}</div> : null}
+              {bet.status === "won" ? <div className="num text-[11px] text-win">zysk {net! >= 0 ? "+" : "−"}{fmtMoney(Math.abs(net!))}</div> : null}
+              {bet.win_tax > 0 ? <div className="num text-[11px] text-mute">podatek od wygranej −{fmtMoney(bet.win_tax)}</div> : null}
             </>
           )}
         </div>

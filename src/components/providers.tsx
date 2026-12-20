@@ -154,7 +154,13 @@ type SlipCtx = {
   placing: boolean;
   place: () => Promise<void>;
   pendingChanges: boolean;
+  /** wycena kreatora zakładów z serwera (dla typów z jednego meczu) */
+  quote: Quote | null;
+  quoting: boolean;
+  total: number;
 };
+
+export type Quote = { total: number; plain: number; groups: { event_id: string; factor: number; note: string | null }[]; error?: string; key: string };
 
 const SCtx = createContext<SlipCtx | null>(null);
 export const useSlip = () => {
@@ -172,6 +178,9 @@ function SlipProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [pendingChanges, setPendingChanges] = useState(false);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteNonce, setQuoteNonce] = useState(0);
 
   useEffect(() => {
     try {
@@ -192,6 +201,35 @@ function SlipProvider({ children }: { children: ReactNode }) {
       /* brak pamięci przeglądarki */
     }
   }, [items, stake]);
+
+  // Typy z jednego meczu → kurs kreatora liczy serwer (korelacja), jak u bukmachera
+  const slipKey = items.map((i) => `${i.key}@${i.odds}`).join(",");
+  const needsQuote = new Set(items.map((i) => i.event_id)).size < items.length;
+  useEffect(() => {
+    if (!needsQuote) {
+      setQuote(null);
+      return;
+    }
+    let alive = true;
+    setQuoting(true);
+    const t = setTimeout(async () => {
+      const res = await postJson<{ total: number; plain: number; groups: Quote["groups"] }>("/api/quote", {
+        selections: items.map((i) => ({ event_id: i.event_id, league: i.league, market_key: i.market_key, pick: i.pick, odds: i.odds })),
+      });
+      if (!alive) return;
+      setQuoting(false);
+      if (res.ok) setQuote({ total: res.data.total, plain: res.data.plain, groups: res.data.groups, key: slipKey });
+      else setQuote({ total: 0, plain: 0, groups: [], error: res.data.error ?? "Nie udało się wycenić", key: slipKey });
+    }, 450);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slipKey, needsQuote, quoteNonce]);
+
+  const product = items.reduce((a, i) => a * i.odds, 1);
+  const total = needsQuote ? (quote && quote.key === slipKey && !quote.error ? quote.total : 0) : Math.round(product * 100) / 100;
 
   const toggle = useCallback((it: SlipItem) => {
     setPendingChanges(false);
@@ -222,10 +260,12 @@ function SlipProvider({ children }: { children: ReactNode }) {
     if (!(amount > 0)) return toast("Wpisz stawkę", "err");
     if (balance !== null && amount > balance) return toast("Za mało wirtualnych monet", "err");
     if (items.some((i) => i.changed === "gone")) return toast("Usuń z kuponu typy, które nie są już dostępne", "err");
+    if (needsQuote && (!total || quoting)) return toast(quote?.error ?? "Chwila – liczę kurs kreatora", "err");
     setPlacing(true);
     const res = await postJson<{ betId?: string; changed?: { event_id: string; market_key: string; pick: string; odds: number | null }[] }>("/api/bets", {
       stake: amount,
       acceptChanges: pendingChanges,
+      quotedTotal: total,
       selections: items.map((i) => ({ event_id: i.event_id, league: i.league, market_key: i.market_key, pick: i.pick, odds: i.odds })),
     });
     setPlacing(false);
@@ -249,13 +289,15 @@ function SlipProvider({ children }: { children: ReactNode }) {
         }),
       );
       setPendingChanges(true);
+    } else if (res.status === 409) {
+      setQuoteNonce((n) => n + 1); // przelicz kurs kreatora
     }
     toast(res.data.error ?? "Nie udało się postawić kuponu", "err");
-  }, [items, stake, balance, pendingChanges, toast, refresh, bump]);
+  }, [items, stake, balance, pendingChanges, toast, refresh, bump, needsQuote, total, quoting, quote]);
 
   const value = useMemo(
-    () => ({ items, stake, setStake, toggle, remove, clear, has, open, setOpen, placing, place, pendingChanges }),
-    [items, stake, toggle, remove, clear, has, open, placing, place, pendingChanges],
+    () => ({ items, stake, setStake, toggle, remove, clear, has, open, setOpen, placing, place, pendingChanges, quote, quoting, total }),
+    [items, stake, toggle, remove, clear, has, open, placing, place, pendingChanges, quote, quoting, total],
   );
   return <SCtx.Provider value={value}>{children}</SCtx.Provider>;
 }

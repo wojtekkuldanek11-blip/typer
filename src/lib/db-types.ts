@@ -19,6 +19,7 @@ export type SelectionRow = {
   line: number | null;
   player_name: string | null;
   odds: number;
+  book_odds: number | null;
   source: string;
   status: "pending" | "won" | "lost" | "void";
   result_note: string | null;
@@ -32,6 +33,9 @@ export type BetRow = {
   potential_return: number;
   status: BetStatus;
   payout: number;
+  stake_net: number | null;
+  win_tax: number;
+  win_tax_rate: number;
   placed_at: string;
   settled_at: string | null;
   bet_selections: SelectionRow[];

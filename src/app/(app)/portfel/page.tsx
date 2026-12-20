@@ -57,11 +57,17 @@ export default function WalletPage() {
         </div>
       </section>
 
-      <section className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Kpi label="Doładowania" value={fmtMoney((tx ?? []).filter((t) => t.type === "deposit").reduce((a, t) => a + t.amount, 0))} />
         <Kpi label="Postawione łącznie" value={fmtMoney(-(tx ?? []).filter((t) => t.type === "stake").reduce((a, t) => a + t.amount, 0))} />
         <Kpi label="Wygrane" value={fmtMoney((tx ?? []).filter((t) => t.type === "payout").reduce((a, t) => a + t.amount, 0))} tone="pos" />
         <Kpi label="Zwroty" value={fmtMoney((tx ?? []).filter((t) => t.type === "refund").reduce((a, t) => a + t.amount, 0))} />
+        <Kpi
+          label="Zapłacone podatki"
+          value={fmtMoney((bets ?? []).filter((b) => b.status !== "cancelled").reduce((a, b) => a + (b.stake_net !== null ? b.stake - b.stake_net : 0) + b.win_tax, 0))}
+          hint="od stawek i wygranych"
+          tone="neg"
+        />
       </section>
 
       <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-2">

@@ -6,6 +6,14 @@ export type UserSettings = {
   refreshSeconds: number;
   onlyWithOdds: boolean;
   startBalance: number;
+  /** dodatkowa marża bukmachera w kreatorze zakładów, za każdy typ ponad pierwszy (0.04 = 4%) */
+  sgpMargin: number;
+  /** podatek od gier potrącany od stawki (PL: 12%) */
+  stakeTax: number;
+  /** podatek od wygranej (PL: 10%) … */
+  winTaxRate: number;
+  /** … gdy jednorazowa wygrana przekracza próg (PL: 2280 zł) */
+  winTaxThreshold: number;
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -14,6 +22,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   refreshSeconds: 20,
   onlyWithOdds: false,
   startBalance: 10000,
+  sgpMargin: 0.04,
+  stakeTax: 0.12,
+  winTaxRate: 0.1,
+  winTaxThreshold: 2280,
 };
 
 export function sanitizeSettings(raw: unknown): UserSettings {
@@ -26,5 +38,23 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     refreshSeconds: Math.min(300, Math.max(10, Number(r.refreshSeconds) || DEFAULT_SETTINGS.refreshSeconds)),
     onlyWithOdds: typeof r.onlyWithOdds === "boolean" ? r.onlyWithOdds : DEFAULT_SETTINGS.onlyWithOdds,
     startBalance: Math.min(10_000_000, Math.max(1, Number(r.startBalance) || DEFAULT_SETTINGS.startBalance)),
+    sgpMargin: frac(r.sgpMargin, DEFAULT_SETTINGS.sgpMargin, 0.25),
+    stakeTax: frac(r.stakeTax, DEFAULT_SETTINGS.stakeTax, 0.5),
+    winTaxRate: frac(r.winTaxRate, DEFAULT_SETTINGS.winTaxRate, 0.5),
+    winTaxThreshold: Number.isFinite(Number(r.winTaxThreshold)) && Number(r.winTaxThreshold) >= 0 ? Number(r.winTaxThreshold) : DEFAULT_SETTINGS.winTaxThreshold,
   };
+}
+
+function frac(v: unknown, fb: number, max: number): number {
+  const n = Number(v);
+  return v !== undefined && v !== null && v !== "" && Number.isFinite(n) && n >= 0 && n <= max ? n : fb;
+}
+
+/** Ile trafia do gry, ile wynosi wygrana brutto, podatek i kwota na rękę – jak na kuponie u bukmachera. */
+export function taxBreakdown(stake: number, odds: number, s: Pick<UserSettings, "stakeTax" | "winTaxRate" | "winTaxThreshold">) {
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const net = r2(stake * (1 - s.stakeTax));
+  const gross = r2(net * odds);
+  const winTax = gross > s.winTaxThreshold ? r2(gross * s.winTaxRate) : 0;
+  return { stakeTaxAmount: r2(stake - net), net, gross, winTax, payout: r2(gross - winTax) };
 }

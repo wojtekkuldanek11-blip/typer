@@ -104,6 +104,26 @@ export default function SettingsPage() {
         </section>
 
         <section className="card card-pad">
+          <h2 className="font-semibold">Podatki i marża – jak u bukmachera</h2>
+          <p className="mb-3 mt-1 text-xs text-mute">Domyślnie jak u legalnego bukmachera w Polsce: 12% podatku od gier potrącane od stawki oraz 10% podatku od całej wygranej, gdy jednorazowa wygrana przekracza 2280 zł. Zmiany dotyczą nowych kuponów.</p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <button className="chip" onClick={() => setS({ ...s, stakeTax: 0.12, winTaxRate: 0.1, winTaxThreshold: 2280 })}>Jak w Polsce</button>
+            <button className="chip" onClick={() => setS({ ...s, stakeTax: 0, winTaxRate: 0.1, winTaxThreshold: 2280 })}>Gra bez podatku od stawki</button>
+            <button className="chip" onClick={() => setS({ ...s, stakeTax: 0, winTaxRate: 0, sgpMargin: 0 })}>Bez podatków i marży</button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Pct id="s-stake-tax" label="Podatek od gier (od stawki)" value={s.stakeTax} max={50} onChange={(v) => setS({ ...s, stakeTax: v })} />
+            <Pct id="s-win-tax" label="Podatek od wygranej" value={s.winTaxRate} max={50} onChange={(v) => setS({ ...s, winTaxRate: v })} />
+            <div>
+              <label className="label" htmlFor="s-threshold">Próg podatku od wygranej (zł)</label>
+              <input id="s-threshold" inputMode="decimal" className="input num" value={s.winTaxThreshold} onChange={(e) => setS({ ...s, winTaxThreshold: Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || 0 })} />
+            </div>
+            <Pct id="s-sgp" label="Marża kreatora (za każdy typ ponad pierwszy)" value={s.sgpMargin} max={25} onChange={(v) => setS({ ...s, sgpMargin: v })} />
+          </div>
+          <p className="mt-3 text-[11px] text-mute">Marża kreatora obniża kurs typów z jednego meczu, tak jak robią to bukmacherzy w „bet builderze”. Wartość domyślna 4% to przybliżenie – każdy bukmacher ma własną.</p>
+        </section>
+
+        <section className="card card-pad">
           <h2 className="mb-3 font-semibold">Rozliczanie i konto</h2>
           <ul className="space-y-2 text-sm">
             <li>Rozliczanie przy otwartej aplikacji: <b className="text-win">co 45 s</b></li>
@@ -124,5 +144,18 @@ export default function SettingsPage() {
         </section>
       </div>
     </>
+  );
+}
+
+function Pct({ id, label, value, max, onChange }: { id: string; label: string; value: number; max: number; onChange: (v: number) => void }) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input id={id} inputMode="decimal" className="input num pr-8" value={Math.round(value * 1000) / 10}
+          onChange={(e) => { const n = Number(e.target.value.replace(",", ".")); if (Number.isFinite(n) && n >= 0 && n <= max) onChange(n / 100); }} />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute">%</span>
+      </div>
+    </div>
   );
 }

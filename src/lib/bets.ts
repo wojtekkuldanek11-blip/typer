@@ -7,10 +7,14 @@ import { supabaseAdmin } from "./supabase/admin";
 import type { Selection } from "./types";
 import { isLeague } from "./leagues";
 import { selectionSlot } from "./slots";
+import { applyFactor, quoteGroup, type Leg } from "./sgp";
+import type { Market } from "./types";
 
 export const PlaceBetSchema = z.object({
   stake: z.number().positive().max(10_000_000),
   acceptChanges: z.boolean().optional(),
+  /** kurs łączny, który widział użytkownik (do wykrycia zmiany) */
+  quotedTotal: z.number().optional(),
   selections: z
     .array(
       z.object({
@@ -31,24 +35,31 @@ export type PlaceBetResult =
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSchema>, settings: UserSettings): Promise<PlaceBetResult> {
+export type PriceResult =
+  | { ok: true; rows: (Selection & { book_odds: number })[]; total: number; plain: number; groups: { event_id: string; factor: number; note: string | null }[]; changed: Changed[] }
+  | { ok: false; status: number; error: string; changed?: Changed[] };
+type Changed = { event_id: string; market_key: string; pick: string; odds: number | null };
+type SlipInput = Pick<z.infer<typeof PlaceBetSchema>, "selections" | "acceptChanges">;
+
+/** Sprawdza typy na świeżych danych i wylicza kurs (z korelacją dla typów z jednego meczu). */
+export async function priceSlip(input: SlipInput, settings: UserSettings): Promise<PriceResult> {
   const slots = input.selections.map((s) => selectionSlot(s.event_id, s.market_key, s.pick));
   if (new Set(slots).size !== slots.length) return { ok: false, status: 400, error: "Na kuponie są typy, które się wykluczają (np. dwa wyniki tego samego meczu)." };
 
   const now = Date.now();
-  const changed: NonNullable<Extract<PlaceBetResult, { ok: false }>["changed"]> = [];
-  const rows: Selection[] = [];
+  const changed: Changed[] = [];
+  const rows: (Selection & { book_odds: number })[] = [];
+  const marketsByEvent = new Map<string, Market[]>();
 
   // Kursy sprawdzamy na świeżych danych – nie ufamy temu, co przysłała przeglądarka.
   const uniq = [...new Map(input.selections.map((s) => [s.event_id, s])).values()];
   const fetched = await Promise.all(uniq.map((s) => matchBundle(s.league, s.event_id, settings)));
   const byEvent = new Map(uniq.map((s, i) => [s.event_id, fetched[i]]));
-  const bundles = input.selections.map((s) => byEvent.get(s.event_id) ?? null);
-  for (let i = 0; i < input.selections.length; i++) {
-    const s = input.selections[i];
-    const b = bundles[i];
+  for (const s of input.selections) {
+    const b = byEvent.get(s.event_id);
     if (!b) return { ok: false, status: 404, error: `Nie znaleziono meczu ${s.event_id}.` };
     const e = b.event;
+    marketsByEvent.set(e.id, b.markets);
     if (e.state !== "pre" || Date.parse(e.date) <= now) {
       return { ok: false, status: 409, error: `${e.home.name} – ${e.away.name}: mecz już się rozpoczął, typ jest zamknięty.` };
     }
@@ -63,28 +74,14 @@ export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSch
       if (!input.acceptChanges) continue;
     }
     rows.push({
-      event_id: e.id,
-      league: e.league,
-      league_name: e.leagueName,
-      home: e.home.name,
-      away: e.away.name,
-      home_logo: e.home.logo,
-      away_logo: e.away.logo,
-      kickoff: e.date,
-      market: hit.market.code,
-      market_key: hit.market.key,
-      market_label: hit.market.label,
-      pick: hit.outcome.pick,
-      pick_label: hit.outcome.label,
-      line: hit.outcome.line ?? null,
-      player_id: hit.outcome.playerId ?? null,
-      player_name: hit.outcome.playerName ?? null,
-      stat: hit.outcome.stat ?? null,
-      odds: current,
-      source: hit.market.source,
+      event_id: e.id, league: e.league, league_name: e.leagueName, home: e.home.name, away: e.away.name,
+      home_logo: e.home.logo, away_logo: e.away.logo, kickoff: e.date,
+      market: hit.market.code, market_key: hit.market.key, market_label: hit.market.label,
+      pick: hit.outcome.pick, pick_label: hit.outcome.label, line: hit.outcome.line ?? null,
+      player_id: hit.outcome.playerId ?? null, player_name: hit.outcome.playerName ?? null, stat: hit.outcome.stat ?? null,
+      odds: current, book_odds: current, source: hit.market.source,
     });
   }
-
   if (changed.some((c) => c.odds === null)) {
     return { ok: false, status: 409, error: "Część typów nie jest już dostępna u bukmachera. Usuń je z kuponu.", changed };
   }
@@ -92,10 +89,41 @@ export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSch
     return { ok: false, status: 409, error: "Kursy się zmieniły. Sprawdź nowe kursy i potwierdź ponownie.", changed };
   }
 
+  // Kreator zakładów: typy z jednego meczu wyceniane z korelacją
+  const groups: { event_id: string; factor: number; note: string | null }[] = [];
+  for (const [eventId, markets] of marketsByEvent) {
+    const idx = rows.map((r, i) => (r.event_id === eventId ? i : -1)).filter((i) => i >= 0);
+    if (idx.length < 2) continue;
+    const legs: Leg[] = idx.map((i) => ({ market: rows[i].market, marketKey: rows[i].market_key, pick: rows[i].pick, line: rows[i].line, playerId: rows[i].player_id, odds: rows[i].book_odds }));
+    const q = quoteGroup(legs, markets);
+    if (q.impossible) {
+      const r = rows[idx[0]];
+      return { ok: false, status: 400, error: `${r.home} – ${r.away}: te typy nie mogą wejść razem.` };
+    }
+    const eff = applyFactor(legs, q);
+    // dodatkowa marża bukmachera w kreatorze: (1 − m) za każdy typ ponad pierwszy
+    const margin = Math.pow(1 - settings.sgpMargin, (idx.length - 1) / idx.length);
+    idx.forEach((ri, k) => (rows[ri].odds = Math.max(1.001, Math.round(eff[k] * margin * 1000) / 1000)));
+    groups.push({ event_id: eventId, factor: q.factor, note: q.note });
+  }
+  const plain = round2(rows.reduce((a, r) => a * r.book_odds, 1));
+  const total = round2(rows.reduce((a, r) => a * r.odds, 1));
+  return { ok: true, rows, total, plain, groups, changed };
+}
+
+export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSchema>, settings: UserSettings): Promise<PlaceBetResult> {
+  const priced = await priceSlip(input, settings);
+  if (!priced.ok) return priced;
+  if (input.quotedTotal !== undefined && Math.abs(priced.total - input.quotedTotal) > 0.011 && !input.acceptChanges) {
+    return { ok: false, status: 409, error: `Kurs łączny zmienił się na ${priced.total.toFixed(2)}. Potwierdź ponownie.`, changed: [] };
+  }
   const { data, error } = await supabaseAdmin().rpc("place_bet" as never, {
     p_user: userId,
     p_stake: round2(input.stake),
-    p_selections: rows,
+    p_selections: priced.rows,
+    p_stake_tax: settings.stakeTax,
+    p_win_tax_rate: settings.winTaxRate,
+    p_win_tax_threshold: settings.winTaxThreshold,
   } as never);
   if (error) return { ok: false, status: 400, error: error.message };
   return { ok: true, betId: String(data) };

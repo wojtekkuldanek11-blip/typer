@@ -2,13 +2,15 @@
 import { ArrowDown, ArrowUp, Ticket, Trash2, X } from "lucide-react";
 import { useApp, useSlip } from "./providers";
 import { fmtMoney, fmtOdds, fmtTime, dayLabel } from "@/lib/format";
+import { taxBreakdown } from "@/lib/settings";
 
 export function BetSlip({ onClose }: { onClose?: () => void }) {
   const slip = useSlip();
-  const { balance } = useApp();
-  const total = slip.items.reduce((a, i) => a * i.odds, 1);
+  const { balance, settings } = useApp();
+  const plain = slip.items.reduce((a, i) => a * i.odds, 1);
+  const total = slip.total;
   const stake = Number(String(slip.stake).replace(",", ".")) || 0;
-  const ret = stake * total;
+  const tax = taxBreakdown(stake, total || 0, settings);
   const tooMuch = balance !== null && stake > balance;
   const sameGame = new Set(slip.items.map((i) => i.event_id)).size < slip.items.length;
 
@@ -66,14 +68,25 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
               </div>
             </div>
             <div className="space-y-1 text-sm">
-              <div className="flex justify-between text-mute"><span>Kurs łączny</span><span className="num font-semibold text-ink">{fmtOdds(total)}</span></div>
-              <div className="flex justify-between text-mute"><span>Możliwy zwrot</span><span className="num text-lg font-bold text-accent">{fmtMoney(ret)}</span></div>
-              <div className="flex justify-between text-xs text-mute"><span>Zysk netto</span><span className="num">{fmtMoney(ret - stake)}</span></div>
+              <div className="flex justify-between text-mute"><span>Kurs łączny</span><span className="num font-semibold text-ink">{total ? fmtOdds(total) : "…"}</span></div>
+              {settings.stakeTax > 0 ? (
+                <>
+                  <div className="flex justify-between text-xs text-mute"><span>Podatek od gier ({Math.round(settings.stakeTax * 100)}%)</span><span className="num">−{fmtMoney(tax.stakeTaxAmount)}</span></div>
+                  <div className="flex justify-between text-xs text-mute"><span>Stawka w grze</span><span className="num">{fmtMoney(tax.net)}</span></div>
+                </>
+              ) : null}
+              {tax.winTax > 0 ? (
+                <>
+                  <div className="flex justify-between text-xs text-mute"><span>Wygrana brutto</span><span className="num">{fmtMoney(tax.gross)}</span></div>
+                  <div className="flex justify-between text-xs text-mute"><span>Podatek od wygranej ({Math.round(settings.winTaxRate * 100)}%, &gt; {fmtMoney(settings.winTaxThreshold)})</span><span className="num">−{fmtMoney(tax.winTax)}</span></div>
+                </>
+              ) : null}
+              <div className="flex justify-between text-mute"><span>Możliwa wygrana</span><span className="num text-lg font-bold text-accent">{total ? fmtMoney(tax.payout) : "…"}</span></div>
+              <div className="flex justify-between text-xs text-mute"><span>Zysk netto</span><span className="num">{total ? fmtMoney(tax.payout - stake) : "…"}</span></div>
             </div>
-            {sameGame ? <div className="rounded-lg bg-panel2 px-3 py-2 text-[11px] leading-snug text-mute">Kilka typów z jednego meczu: kurs łączny to iloczyn kursów. Prawdziwy bukmacher w kreatorze zakładów dałby zwykle niższy kurs, bo te zdarzenia są ze sobą powiązane.</div> : null}
             {tooMuch ? <div className="text-xs text-loss">Stawka większa niż saldo ({fmtMoney(balance ?? 0)}).</div> : null}
             {slip.pendingChanges ? <div className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">Kursy się zmieniły. Sprawdź nowe wartości i potwierdź jeszcze raz.</div> : null}
-            <button className="btn-primary w-full" disabled={slip.placing || !stake || tooMuch} onClick={slip.place}>
+            <button className="btn-primary w-full" disabled={slip.placing || !stake || tooMuch || !total || slip.quoting} onClick={slip.place}>
               {slip.placing ? "Sprawdzam kursy…" : slip.pendingChanges ? "Akceptuję nowe kursy – postaw" : `Postaw ${fmtMoney(stake)}`}
             </button>
             <p className="text-[11px] leading-snug text-mute">Kursy są sprawdzane u źródła w chwili postawienia. Wirtualne monety, bez prawdziwych pieniędzy.</p>
