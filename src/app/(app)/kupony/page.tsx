@@ -1,0 +1,35 @@
+"use client";
+import { useMemo, useState } from "react";
+import { useBets } from "@/lib/useData";
+import { usePoll } from "@/lib/hooks";
+import { BetCard } from "@/components/bet-card";
+import { Empty, PageHeader, Skeleton, Tabs } from "@/components/ui";
+import { fmtMoney } from "@/lib/format";
+import type { MatchEvent } from "@/lib/types";
+
+type Res = { events: MatchEvent[] };
+
+export default function BetsPage() {
+  const { bets } = useBets();
+  const [tab, setTab] = useState<"pending" | "settled" | "all">("pending");
+  const live = usePoll<Res>("/api/events?view=live", 30_000);
+  const liveMap = useMemo(() => new Map((live.data?.events ?? []).map((e) => [e.id, e])), [live.data]);
+  const pending = (bets ?? []).filter((b) => b.status === "pending");
+  const list = (bets ?? []).filter((b) => (tab === "all" ? true : tab === "pending" ? b.status === "pending" : b.status !== "pending"));
+  const inPlay = pending.reduce((a, b) => a + b.stake, 0);
+  const potential = pending.reduce((a, b) => a + b.potential_return, 0);
+
+  return (
+    <>
+      <PageHeader
+        title="Kupony"
+        sub={pending.length ? `${pending.length} w grze · stawki ${fmtMoney(inPlay)} · możliwy zwrot ${fmtMoney(potential)}` : "Twoje postawione kupony."}
+        right={<Tabs value={tab} onChange={setTab} items={[{ id: "pending", label: `Oczekujące (${pending.length})` }, { id: "settled", label: "Rozliczone" }, { id: "all", label: "Wszystkie" }]} />}
+      />
+      <p className="mb-4 text-xs text-mute">Kupony rozliczają się automatycznie po potwierdzeniu końcowego wyniku przez ESPN. Kupon można anulować, dopóki żaden mecz z niego się nie zaczął.</p>
+      {!bets ? <Skeleton rows={3} /> : list.length ? (
+        <div className="grid gap-3 2xl:grid-cols-2">{list.slice(0, 200).map((b) => <BetCard key={b.id} bet={b} live={liveMap} />)}</div>
+      ) : <Empty>{tab === "pending" ? "Brak kuponów w grze." : "Brak kuponów."}</Empty>}
+    </>
+  );
+}

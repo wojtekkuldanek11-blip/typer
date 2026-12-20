@@ -1,0 +1,44 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import "./globals.css";
+import { supabaseConfigured } from "@/lib/supabase/env";
+import { SwRegister } from "@/components/sw-register";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Mój Typer",
+  description: "Prywatna aplikacja do wirtualnego typowania meczów na prawdziwych danych.",
+  appleWebApp: { capable: true, title: "Typer", statusBarStyle: "black-translucent" },
+  icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
+};
+export const viewport: Viewport = { themeColor: "#0b0c0e", width: "device-width", initialScale: 1, viewportFit: "cover" };
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="pl">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+      </head>
+      <body className="font-sans">{supabaseConfigured() ? children : <SetupNotice />}<SwRegister /></body>
+    </html>
+  );
+}
+
+function SetupNotice() {
+  return (
+    <main className="mx-auto max-w-2xl px-6 py-16">
+      <h1 className="text-3xl font-bold">Prawie gotowe – brakuje konfiguracji</h1>
+      <p className="mt-3 text-mute">Aplikacja nie widzi danych do bazy Supabase. Zrób to raz:</p>
+      <ol className="mt-6 list-decimal space-y-3 pl-5 text-sm leading-relaxed">
+        <li>Skopiuj plik <code className="rounded bg-panel2 px-1.5 py-0.5">.env.example</code> jako <code className="rounded bg-panel2 px-1.5 py-0.5">.env.local</code>.</li>
+        <li>W Supabase otwórz <b>Project Settings → API</b> i wklej <b>Project URL</b>, <b>anon key</b> i <b>service_role key</b>.</li>
+        <li>W Supabase otwórz <b>SQL Editor</b>, wklej zawartość <code className="rounded bg-panel2 px-1.5 py-0.5">supabase/schema.sql</code> i kliknij <b>Run</b>.</li>
+        <li>Zatrzymaj i uruchom ponownie <code className="rounded bg-panel2 px-1.5 py-0.5">npm run dev</code>.</li>
+      </ol>
+      <p className="mt-6 text-sm text-mute">Szczegóły krok po kroku są w pliku README.md.</p>
+    </main>
+  );
+}

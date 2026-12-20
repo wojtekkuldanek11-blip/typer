@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body { background: #0b0c0e; color: #e9ebee; }
+body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+* { scrollbar-width: thin; scrollbar-color: #2a2f36 transparent; }
+.num { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-panel; }
+  .card-pad { @apply p-4 sm:p-5; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 min-h-[40px]; }
+  .btn-primary { @apply btn bg-accent text-accent-ink hover:brightness-110; }
+  .btn-ghost { @apply btn border border-line bg-panel2 text-ink hover:border-mute/50; }
+  .btn-danger { @apply btn border border-loss/40 bg-loss/10 text-loss hover:bg-loss/20; }
+  .input { @apply w-full rounded-lg border border-line bg-base px-3 py-2.5 text-[16px] text-ink outline-none transition-colors placeholder:text-mute focus:border-accent/60 sm:text-sm; }
+  .label { @apply mb-1.5 block text-xs font-medium text-mute; }
+  .chip { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-mute transition-colors hover:text-ink; }
+  .chip-on { @apply border-accent/50 bg-accent-soft text-accent; }
+  .th { @apply px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-mute; }
+  .td { @apply border-t border-line px-3 py-2.5 text-sm; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,83 @@
+"use client";
+import { ArrowDown, ArrowUp, Ticket, Trash2, X } from "lucide-react";
+import { useApp, useSlip } from "./providers";
+import { fmtMoney, fmtOdds, fmtTime, dayLabel } from "@/lib/format";
+
+export function BetSlip({ onClose }: { onClose?: () => void }) {
+  const slip = useSlip();
+  const { balance } = useApp();
+  const total = slip.items.reduce((a, i) => a * i.odds, 1);
+  const stake = Number(String(slip.stake).replace(",", ".")) || 0;
+  const ret = stake * total;
+  const tooMuch = balance !== null && stake > balance;
+
+  return (
+    <section className="card overflow-hidden">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <div className="flex items-center gap-2 font-bold">
+          <Ticket size={18} className="text-accent" /> Kupon
+          {slip.items.length ? (
+            <span className="rounded-full bg-panel2 px-2 py-0.5 text-xs text-mute">
+              {slip.items.length > 1 ? `AKO · ${slip.items.length}` : "Pojedynczy"}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1">
+          {slip.items.length ? (
+            <button onClick={slip.clear} className="rounded-md p-2 text-mute hover:bg-panel2 hover:text-ink" aria-label="Wyczyść kupon"><Trash2 size={16} /></button>
+          ) : null}
+          {onClose ? <button onClick={onClose} className="rounded-md p-2 text-mute hover:bg-panel2 hover:text-ink" aria-label="Zamknij"><X size={18} /></button> : null}
+        </div>
+      </header>
+
+      {!slip.items.length ? (
+        <p className="px-4 py-8 text-center text-sm text-mute">Kliknij kurs przy meczu, aby dodać typ. Kilka typów z różnych meczów tworzy kupon AKO – kursy się mnożą.</p>
+      ) : (
+        <>
+          <ul className="max-h-[46vh] divide-y divide-line overflow-y-auto">
+            {slip.items.map((i) => (
+              <li key={i.key} className={`px-4 py-3 ${i.changed === "gone" ? "bg-loss/10" : ""}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold">{i.pick_label}</div>
+                    <div className="truncate text-xs text-mute">{i.market_label}</div>
+                    <div className="mt-0.5 truncate text-xs text-mute">{i.home} – {i.away} · {dayLabel(i.kickoff)} {fmtTime(i.kickoff)}</div>
+                  </div>
+                  <div className="flex flex-none items-center gap-1">
+                    {i.changed === "up" ? <ArrowUp size={14} className="text-win" /> : i.changed === "down" ? <ArrowDown size={14} className="text-loss" /> : null}
+                    <span className="num text-sm font-bold">{i.changed === "gone" ? "–" : fmtOdds(i.odds)}</span>
+                    <button onClick={() => slip.remove(i.key)} className="rounded p-1 text-mute hover:text-ink" aria-label="Usuń typ"><X size={15} /></button>
+                  </div>
+                </div>
+                {i.changed === "gone" ? <div className="mt-1 text-xs text-loss">Typ niedostępny u bukmachera – usuń go.</div> : null}
+              </li>
+            ))}
+          </ul>
+          <div className="space-y-3 border-t border-line bg-panel2/40 px-4 py-4">
+            <div>
+              <label htmlFor="stake" className="label">Stawka (monety)</label>
+              <input id="stake" inputMode="decimal" className="input num" value={slip.stake} onChange={(e) => slip.setStake(e.target.value)} />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[10, 50, 100, 500, 1000].map((v) => (
+                  <button key={v} onClick={() => slip.setStake(String(v))} className="chip">{v}</button>
+                ))}
+                {balance ? <button onClick={() => slip.setStake(String(balance))} className="chip">Max</button> : null}
+              </div>
+            </div>
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between text-mute"><span>Kurs łączny</span><span className="num font-semibold text-ink">{fmtOdds(total)}</span></div>
+              <div className="flex justify-between text-mute"><span>Możliwy zwrot</span><span className="num text-lg font-bold text-accent">{fmtMoney(ret)}</span></div>
+              <div className="flex justify-between text-xs text-mute"><span>Zysk netto</span><span className="num">{fmtMoney(ret - stake)}</span></div>
+            </div>
+            {tooMuch ? <div className="text-xs text-loss">Stawka większa niż saldo ({fmtMoney(balance ?? 0)}).</div> : null}
+            {slip.pendingChanges ? <div className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">Kursy się zmieniły. Sprawdź nowe wartości i potwierdź jeszcze raz.</div> : null}
+            <button className="btn-primary w-full" disabled={slip.placing || !stake || tooMuch} onClick={slip.place}>
+              {slip.placing ? "Sprawdzam kursy…" : slip.pendingChanges ? "Akceptuję nowe kursy – postaw" : `Postaw ${fmtMoney(stake)}`}
+            </button>
+            <p className="text-[11px] leading-snug text-mute">Kursy są sprawdzane u źródła w chwili postawienia. Wirtualne monety, bez prawdziwych pieniędzy.</p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

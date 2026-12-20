@@ -1,0 +1,48 @@
+export type BetStatus = "pending" | "won" | "lost" | "void" | "cancelled";
+
+export type SelectionRow = {
+  id: string;
+  bet_id: string;
+  event_id: string;
+  league: string;
+  league_name: string;
+  home: string;
+  away: string;
+  home_logo: string | null;
+  away_logo: string | null;
+  kickoff: string;
+  market: string;
+  market_key: string;
+  market_label: string;
+  pick: string;
+  pick_label: string;
+  line: number | null;
+  player_name: string | null;
+  odds: number;
+  source: string;
+  status: "pending" | "won" | "lost" | "void";
+  result_note: string | null;
+};
+
+export type BetRow = {
+  id: string;
+  kind: "single" | "acca";
+  stake: number;
+  total_odds: number;
+  potential_return: number;
+  status: BetStatus;
+  payout: number;
+  placed_at: string;
+  settled_at: string | null;
+  bet_selections: SelectionRow[];
+};
+
+export type TxRow = {
+  id: string;
+  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset";
+  amount: number;
+  balance_after: number;
+  bet_id: string | null;
+  note: string | null;
+  created_at: string;
+};
