@@ -6,6 +6,7 @@ import type { UserSettings } from "./settings";
 import { supabaseAdmin } from "./supabase/admin";
 import type { Selection } from "./types";
 import { isLeague } from "./leagues";
+import { selectionSlot } from "./slots";
 
 export const PlaceBetSchema = z.object({
   stake: z.number().positive().max(10_000_000),
@@ -31,15 +32,18 @@ export type PlaceBetResult =
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSchema>, settings: UserSettings): Promise<PlaceBetResult> {
-  const ids = input.selections.map((s) => s.event_id);
-  if (new Set(ids).size !== ids.length) return { ok: false, status: 400, error: "Na kuponie może być tylko jeden typ z danego meczu." };
+  const slots = input.selections.map((s) => selectionSlot(s.event_id, s.market_key, s.pick));
+  if (new Set(slots).size !== slots.length) return { ok: false, status: 400, error: "Na kuponie są typy, które się wykluczają (np. dwa wyniki tego samego meczu)." };
 
   const now = Date.now();
   const changed: NonNullable<Extract<PlaceBetResult, { ok: false }>["changed"]> = [];
   const rows: Selection[] = [];
 
   // Kursy sprawdzamy na świeżych danych – nie ufamy temu, co przysłała przeglądarka.
-  const bundles = await Promise.all(input.selections.map((s) => matchBundle(s.league, s.event_id, settings)));
+  const uniq = [...new Map(input.selections.map((s) => [s.event_id, s])).values()];
+  const fetched = await Promise.all(uniq.map((s) => matchBundle(s.league, s.event_id, settings)));
+  const byEvent = new Map(uniq.map((s, i) => [s.event_id, fetched[i]]));
+  const bundles = input.selections.map((s) => byEvent.get(s.event_id) ?? null);
   for (let i = 0; i < input.selections.length; i++) {
     const s = input.selections[i];
     const b = bundles[i];
