@@ -28,7 +28,7 @@ export function BetCard({ bet, live, readOnly }: { bet: BetRow; live?: Map<strin
   };
 
   return (
-    <article className={`card relative overflow-hidden ${bet.status === "won" ? "border-win/30" : ""}`}>
+    <article className={`card relative overflow-hidden transition-[border-color,box-shadow] duration-200 hover:border-[#323b46] hover:shadow-lift ${bet.status === "won" ? "border-win/30" : ""}`}>
       <span className={`absolute inset-y-0 left-0 w-1 ${bet.status === "won" ? "bg-win" : bet.status === "lost" ? "bg-loss" : bet.status === "void" ? "bg-warn" : bet.status === "cancelled" ? "bg-mute/40" : "bg-accent/40"}`} aria-hidden />
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs text-mute">

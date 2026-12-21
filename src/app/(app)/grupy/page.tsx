@@ -72,10 +72,10 @@ function Groups() {
       {list.error ? <ErrorBox>{list.error.includes("groups") ? "Grupy nie są jeszcze włączone w bazie – uruchom plik supabase/grupy.sql w Supabase (SQL Editor)." : list.error}</ErrorBox> : null}
 
       {!list.data && !list.error ? <Skeleton rows={2} /> : groups.length ? (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="stagger grid gap-3 md:grid-cols-2">
           {groups.map((g) => (
             <li key={g.id}>
-              <Link href={`/grupy/${g.id}`} className="card group flex items-center gap-4 p-4 transition-colors hover:border-mute/40">
+              <Link href={`/grupy/${g.id}`} className="card card-hover group flex items-center gap-4 p-4">
                 <span className="flex -space-x-2">
                   {g.nicks.slice(0, 4).map((n, i) => <span key={i} className="rounded-full ring-2 ring-panel"><Avatar nick={n} size={34} /></span>)}
                 </span>

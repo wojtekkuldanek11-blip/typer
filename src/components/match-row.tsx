@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { MatchEvent } from "@/lib/types";
 import { fmtOdds, fmtTime } from "@/lib/format";
@@ -20,21 +20,43 @@ export function slipItem(e: MatchEvent, marketKey: string, marketLabel: string, 
   };
 }
 
+/** Kierunek ostatniej zmiany kursu (prawdziwej – porównujemy kolejne odczyty z API). */
+function useOddsMove(odds: number | null | undefined) {
+  const prev = useRef(odds);
+  const [move, setMove] = useState<{ dir: "up" | "down"; n: number } | null>(null);
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = odds;
+    if (p && odds && p !== odds) {
+      setMove((m) => ({ dir: odds > p ? "up" : "down", n: (m?.n ?? 0) + 1 }));
+      const t = setTimeout(() => setMove(null), 6000);
+      return () => clearTimeout(t);
+    }
+  }, [odds]);
+  return move;
+}
+
 export function OddsButton({ label, odds, item, disabled, wide }: { label: string; odds: number | null | undefined; item: SlipItem | null; disabled?: boolean; wide?: boolean }) {
   const slip = useSlip();
   const on = item ? slip.has(item.key) : false;
   const off = disabled || !item || !odds;
+  const move = useOddsMove(odds);
   return (
     <button
+      key={move ? `m${move.n}` : "s"}
       disabled={off}
       aria-pressed={on}
       onClick={() => item && slip.toggle(item)}
-      className={`group flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 text-left transition-colors ${
-        on ? "bg-accent text-accent-ink" : "bg-panel2 hover:bg-[#232a33]"
-      } ${wide ? "" : "sm:flex-col sm:items-center sm:justify-center sm:gap-0"} disabled:cursor-default disabled:opacity-35 disabled:hover:bg-panel2`}
+      title={move ? (move.dir === "up" ? "Kurs wzrósł" : "Kurs spadł") : undefined}
+      className={`group relative flex min-h-[44px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 text-left transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
+        on ? "animate-pop bg-accent text-accent-ink shadow-glow" : "bg-panel2 hover:-translate-y-px hover:bg-[#232a33] hover:shadow-[inset_0_0_0_1px_#2bd28366]"
+      } ${move && !on ? (move.dir === "up" ? "animate-oddsUp" : "animate-oddsDown") : ""} ${wide ? "" : "sm:flex-col sm:items-center sm:justify-center sm:gap-0"} disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:bg-panel2 disabled:hover:shadow-none`}
     >
-      <span className={`min-w-0 truncate text-[11px] font-semibold ${on ? "text-accent-ink/75" : "text-mute"}`}>{label}</span>
-      <span className="num text-[17px] font-semibold leading-none">{fmtOdds(odds ?? null)}</span>
+      <span className={`min-w-0 truncate text-[11px] font-semibold ${on ? "text-accent-ink/75" : "text-mute group-hover:text-ink/80"}`}>{label}</span>
+      <span className="num flex items-center gap-0.5 text-[17px] font-semibold leading-none">
+        {move && !on ? <span className={`text-[10px] ${move.dir === "up" ? "text-win" : "text-loss"}`} aria-hidden>{move.dir === "up" ? "▲" : "▼"}</span> : null}
+        {fmtOdds(odds ?? null)}
+      </span>
     </button>
   );
 }
@@ -64,9 +86,10 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
   const hs = e.home.score ?? 0, as = e.away.score ?? 0;
   const done = e.state === "post";
   return (
-    <div className={`grid grid-cols-[58px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-line/70 px-3 py-3 first:border-t-0 sm:grid-cols-[64px_minmax(0,1fr)_240px_20px] sm:px-4 ${e.state === "in" ? "bg-live/[0.035]" : ""}`}>
+    <div className={`group/row relative grid grid-cols-[58px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-line/70 px-3 py-3 transition-colors duration-200 first:border-t-0 hover:bg-white/[0.025] sm:grid-cols-[64px_minmax(0,1fr)_240px_20px] sm:px-4 ${e.state === "in" ? "bg-live/[0.035]" : ""}`}>
+      <span className="pointer-events-none absolute inset-y-2 left-0 w-[2px] origin-center scale-y-0 rounded-r bg-accent transition-transform duration-200 group-hover/row:scale-y-100" aria-hidden />
       <div className="flex justify-center"><StatusCell e={e} /></div>
-      <Link href={matchHref(e)} className="min-w-0 space-y-1.5">
+      <Link href={matchHref(e)} className="min-w-0 space-y-1.5 transition-transform duration-200 group-hover/row:translate-x-0.5">
         {showLeague ? <div className="mb-0.5"><LeagueBadge league={e.league} logo={e.leagueLogo} size="sm" /></div> : null}
         <TeamLine t={e.home} score={showScore ? e.home.score : undefined} winner={done && hs > as} dim={done && hs < as} />
         <TeamLine t={e.away} score={showScore ? e.away.score : undefined} winner={done && as > hs} dim={done && as < hs} />
@@ -80,7 +103,7 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
           </>
         ) : <span className="col-span-3 hidden text-center text-xs text-mute sm:block">Brak kursów</span>}
       </div>
-      <Link href={matchHref(e)} className="hidden justify-center text-mute hover:text-ink sm:flex" aria-label="Szczegóły meczu"><ChevronRight size={18} /></Link>
+      <Link href={matchHref(e)} className="hidden justify-center text-mute transition-all duration-200 hover:text-accent group-hover/row:translate-x-0.5 group-hover/row:text-ink sm:flex" aria-label="Szczegóły meczu"><ChevronRight size={18} /></Link>
     </div>
   );
 }
@@ -88,7 +111,7 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
 /** Grupa meczów jednej ligi – nagłówek z flagą i logo, pod nim wiersze. */
 export function LeagueGroup({ league, logo, right, children }: { league: string; logo?: string | null; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-panel">
+    <section className="animate-rise overflow-hidden rounded-xl border border-line bg-panel/90 transition-colors duration-200 hover:border-[#2f3742]">
       <header className="flex items-center justify-between gap-3 border-b border-line bg-[#12161b] px-3 py-2.5 sm:px-4">
         <LeagueBadge league={league} logo={logo} />
         {right ? <span className="flex-none text-xs font-semibold text-mute">{right}</span> : null}

@@ -131,11 +131,12 @@ function Table({ d, period, setPeriod, groupId }: { d: GroupDetail; period: Peri
         </div>
       }
     >
+      {d.table.length >= 2 ? <Podium d={d} groupId={groupId} /> : null}
       <div className="card overflow-hidden">
         <div className="hidden grid-cols-[44px_minmax(0,1fr)_110px_80px_80px_90px_110px_20px] items-center gap-3 border-b border-line px-4 py-2 text-xs font-semibold text-mute md:grid">
           <span>#</span><span>Gracz</span><span>Forma</span><span className="text-right">Kupony</span><span className="text-right">Trafione</span><span className="text-right">ROI</span><span className="text-right">Zysk</span><span />
         </div>
-        <ol>
+        <ol className="stagger">
           {d.table.map((m, i) => (
             <li key={m.userId} className="border-b border-line last:border-0">
               <Link href={`/grupy/${groupId}/gracz/${m.userId}`} className={`grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-panel2/60 md:grid-cols-[44px_minmax(0,1fr)_110px_80px_80px_90px_110px_20px] ${m.me ? "bg-accent/[0.04]" : ""}`}>
@@ -167,6 +168,40 @@ function Table({ d, period, setPeriod, groupId }: { d: GroupDetail; period: Peri
       </div>
       <p className="mt-2 text-xs text-mute">Zysk = wypłaty − stawki z rozliczonych kuponów {period === "all" ? "od początku" : `postawionych w ostatnich ${period} dniach`}. Kliknij gracza, żeby zobaczyć jego kupony.</p>
     </Section>
+  );
+}
+
+/** Podium dla trzech najlepszych – wysokość słupka zależy od miejsca. */
+function Podium({ d, groupId }: { d: GroupDetail; groupId: string }) {
+  const top = d.table.slice(0, 3);
+  const order = top.length === 3 ? [top[1], top[0], top[2]] : [top[1], top[0]];
+  const height = (m: (typeof top)[number]) => (m === top[0] ? 132 : m === top[1] ? 96 : 72);
+  const tone = (m: (typeof top)[number]) => (m === top[0] ? "from-warn/40 to-warn/5 border-warn/40" : m === top[1] ? "from-[#c3ccd6]/30 to-[#c3ccd6]/5 border-[#c3ccd6]/30" : "from-[#c98a54]/30 to-[#c98a54]/5 border-[#c98a54]/30");
+  return (
+    <div className="card relative mb-4 overflow-hidden px-4 pt-10">
+      <span className="pointer-events-none absolute left-1/2 top-0 h-40 w-72 -translate-x-1/2 rounded-full bg-warn/10 blur-3xl" aria-hidden />
+      <div className="relative mx-auto flex max-w-lg items-end justify-center gap-3 sm:gap-5">
+        {order.map((m, i) => {
+          const place = top.indexOf(m) + 1;
+          return (
+            <Link key={m.userId} href={`/grupy/${groupId}/gracz/${m.userId}`} className="group flex w-1/3 max-w-[150px] flex-col items-center">
+              <span className="relative mb-2 transition-transform duration-300 group-hover:-translate-y-1.5" style={{ animation: `rise .5s ${200 + i * 120}ms both cubic-bezier(.2,.8,.2,1)` }}>
+                {place === 1 ? <Trophy size={20} className="absolute -top-6 left-1/2 -translate-x-1/2 animate-pop text-warn drop-shadow-[0_0_8px_#f5b83d]" /> : null}
+                <Avatar nick={m.nick} size={place === 1 ? 58 : 46} ring={m.me} />
+              </span>
+              <span className="max-w-full truncate text-sm font-extrabold">{m.nick}</span>
+              <span className={`num mb-2 text-base font-bold ${m.profit > 0 ? "text-win" : m.profit < 0 ? "text-loss" : "text-mute"}`}>{fmtSigned(m.profit)}</span>
+              <span
+                className={`grid w-full origin-bottom animate-grow place-items-start justify-center rounded-t-lg border border-b-0 bg-gradient-to-b pt-2 ${tone(m)}`}
+                style={{ height: height(m), animationDelay: `${i * 120}ms` }}
+              >
+                <span className="num text-3xl font-bold text-ink/80">{place}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

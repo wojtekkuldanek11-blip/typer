@@ -28,7 +28,7 @@ export default function BetsPage() {
       />
       <p className="mb-4 text-xs text-mute">Kupony rozliczają się automatycznie po potwierdzeniu końcowego wyniku przez ESPN. Kupon można anulować, dopóki żaden mecz z niego się nie zaczął.</p>
       {!bets ? <Skeleton rows={3} /> : list.length ? (
-        <div className="grid gap-3 2xl:grid-cols-2">{list.slice(0, 200).map((b) => <BetCard key={b.id} bet={b} live={liveMap} />)}</div>
+        <div key={tab} className="stagger grid gap-3 2xl:grid-cols-2">{list.slice(0, 200).map((b) => <BetCard key={b.id} bet={b} live={liveMap} />)}</div>
       ) : <Empty>{tab === "pending" ? "Brak kuponów w grze." : "Brak kuponów."}</Empty>}
     </>
   );

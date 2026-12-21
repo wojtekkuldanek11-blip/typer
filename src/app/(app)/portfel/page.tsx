@@ -4,7 +4,7 @@ import { useApp } from "@/components/providers";
 import { useBets, useTx } from "@/lib/useData";
 import { postJson } from "@/lib/hooks";
 import { summarize } from "@/lib/analytics";
-import { Empty, Kpi, PageHeader, Skeleton } from "@/components/ui";
+import { Empty, Kpi, PageHeader, Skeleton, AnimatedNumber } from "@/components/ui";
 import { fmtDateTime, fmtMoney, fmtSigned } from "@/lib/format";
 
 const TYPE_PL: Record<string, string> = { deposit: "Doładowanie", withdraw: "Wypłata", stake: "Stawka kuponu", payout: "Wygrana", refund: "Zwrot", reset: "Reset konta", challenge: "Wpisowe (wyzwanie)", challenge_win: "Wygrane wyzwanie" };
@@ -40,7 +40,7 @@ export default function WalletPage() {
       <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="card card-pad bg-gradient-to-br from-[#123527] to-panel">
           <div className="text-sm text-mute">Aktualne saldo</div>
-          <div className="num mt-1 text-4xl font-bold text-accent sm:text-5xl">{balance === null ? "–" : fmtMoney(balance)}</div>
+          <div className="num mt-1 text-4xl font-bold text-accent sm:text-5xl">{balance === null ? "–" : <AnimatedNumber value={balance} format={fmtMoney} duration={1000} />}</div>
           <div className="mt-2 text-sm text-mute">W grze: <span className="num text-ink">{fmtMoney(s.inPlay)}</span> · Zysk z typowania: <span className={`num ${s.profit >= 0 ? "text-win" : "text-loss"}`}>{fmtSigned(s.profit)}</span></div>
         </div>
         <div className="card card-pad">

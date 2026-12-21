@@ -37,8 +37,13 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
 
       <section className="relative mb-5 overflow-hidden rounded-2xl border border-line bg-[#0b0e11]">
         {/* kolory klubów jako poświata po obu stronach – „tablica wyników” */}
-        <div className="pointer-events-none absolute inset-0 opacity-[0.22]" aria-hidden
-          style={{ background: `radial-gradient(60% 120% at 0% 50%, ${teamColor(e.home.color)} 0%, transparent 60%), radial-gradient(60% 120% at 100% 50%, ${teamColor(e.away.color)} 0%, transparent 60%)` }} />
+        <div className="pointer-events-none absolute -left-1/4 -top-1/2 h-[200%] w-3/4 animate-drift rounded-full opacity-[0.22] blur-3xl" aria-hidden
+          style={{ background: `radial-gradient(closest-side, ${teamColor(e.home.color)}, transparent)` }} />
+        <div className="pointer-events-none absolute -right-1/4 -top-1/2 h-[200%] w-3/4 animate-drift rounded-full opacity-[0.22] blur-3xl [animation-delay:-9s]" aria-hidden
+          style={{ background: `radial-gradient(closest-side, ${teamColor(e.away.color)}, transparent)` }} />
+        {/* snopy światła reflektorów */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-full opacity-[0.07]" aria-hidden
+          style={{ background: "conic-gradient(from 160deg at 15% -10%, transparent 0deg, #fff 8deg, transparent 18deg), conic-gradient(from 180deg at 85% -10%, transparent 0deg, #fff 8deg, transparent 18deg)" }} />
         <div className="absolute inset-y-0 left-0 w-1.5" style={{ background: teamColor(e.home.color) }} aria-hidden />
         <div className="absolute inset-y-0 right-0 w-1.5" style={{ background: teamColor(e.away.color) }} aria-hidden />
         <div className="relative px-5 py-5 sm:px-8 sm:py-7">
@@ -53,10 +58,11 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
                 <>
                   <div className="num text-4xl font-bold leading-none sm:text-6xl">{fmtTime(e.date)}</div>
                   <div className="mt-2 text-xs font-semibold capitalize text-mute">{dayLabel(e.date)}</div>
+                  <Countdown iso={e.date} />
                 </>
               ) : (
                 <>
-                  <div key={`${e.home.score}-${e.away.score}`} className="num animate-flash rounded-lg px-2 text-5xl font-bold leading-none sm:text-7xl">
+                  <div key={`${e.home.score}-${e.away.score}`} className={`num animate-flash rounded-lg px-2 text-5xl font-bold leading-none sm:text-7xl ${e.state === "in" ? "drop-shadow-[0_0_24px_rgba(255,77,90,.35)]" : ""}`}>
                     {e.home.score ?? 0}<span className="px-1 text-mute/60 sm:px-2">:</span>{e.away.score ?? 0}
                   </div>
                   <div className="mt-2.5">
@@ -97,10 +103,34 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
   );
 }
 
+/** Odliczanie do pierwszego gwizdka (z prawdziwej godziny meczu). */
+function Countdown({ iso }: { iso: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const ms = Date.parse(iso) - now;
+  if (ms <= 0 || ms > 7 * 86400_000) return null;
+  const sec = Math.floor(ms / 1000);
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const parts = d ? [[d, "d"], [h, "h"], [m, "min"]] : [[h, "h"], [m, "min"], [s, "s"]];
+  return (
+    <div className="mt-3 flex justify-center gap-1.5" aria-label="Do rozpoczęcia meczu">
+      {parts.map(([v, u]) => (
+        <span key={u as string} className="glass min-w-[44px] rounded-lg px-1.5 py-1 text-center">
+          <span className="num block text-lg font-semibold leading-none">{String(v).padStart(2, "0")}</span>
+          <span className="block text-[10px] font-semibold text-mute">{u}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function TeamBlock({ name, logo, form }: { name: string; logo: string | null; form?: string }) {
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
-      <TeamLogo src={logo} size={64} className="drop-shadow-[0_4px_16px_rgba(0,0,0,.5)]" />
+    <div className="group flex min-w-0 animate-rise flex-col items-center gap-2.5 text-center">
+      <TeamLogo src={logo} size={64} className="drop-shadow-[0_4px_16px_rgba(0,0,0,.5)] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110" />
       <div className="w-full text-sm font-extrabold leading-tight sm:text-lg">{name}</div>
       {form ? (
         <div className="flex gap-1">

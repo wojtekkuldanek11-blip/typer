@@ -5,7 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Radio, Settings, Ticket, Users, Wallet } from "lucide-react";
 import { useApp, useSlip } from "./providers";
 import { BetSlip } from "./betslip";
-import { Flag, LeagueMark } from "./ui";
+import { AnimatedNumber, Flag, LeagueMark } from "./ui";
 import { fmtMoney } from "@/lib/format";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { usePoll } from "@/lib/hooks";
@@ -56,7 +56,7 @@ function LeagueNav() {
       <ul className="space-y-0.5">
         {list.map((l) => (
           <li key={l.id}>
-            <Link href={`/mecze?liga=${l.id}`} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors ${current === l.id ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
+            <Link href={`/mecze?liga=${l.id}`} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all duration-200 hover:translate-x-0.5 ${current === l.id ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
               <LeagueMark name={l.name} logo={l.logo} size={18} />
               <span className="min-w-0 flex-1 truncate">{l.name}</span>
               <img src={l.flag} alt="" className="h-[11px] w-4 flex-none rounded-[2px] object-cover opacity-80" loading="lazy" />
@@ -81,15 +81,15 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-[#0b0e11] lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-[#0b0e11]/80 backdrop-blur lg:flex">
         <div className="px-5 pb-4 pt-5"><Logo /></div>
         <nav className="space-y-0.5 px-3" aria-label="Główne">
           {NAV.map(({ href, label, icon: Icon }) => {
             const on = isActive(path, href);
             return (
-              <Link key={href} href={href} className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition-colors ${on ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
-                {on ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" /> : null}
-                <Icon size={18} className={on ? "text-accent" : ""} />
+              <Link key={href} href={href} className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition-all duration-200 ${on ? "bg-gradient-to-r from-accent/[0.14] to-transparent text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
+                <span className={`absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent shadow-[0_0_10px_#2bd283] transition-transform duration-300 ${on ? "scale-y-100" : "scale-y-0"}`} />
+                <Icon size={18} className={`transition-transform duration-200 group-hover:scale-110 ${on ? "text-accent" : "group-hover:text-ink"}`} />
                 {label}
               </Link>
             );
@@ -97,10 +97,11 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <Suspense fallback={null}><LeagueNav /></Suspense>
         <div className="mt-auto border-t border-line p-4">
-          <Link href="/portfel" className="block rounded-xl bg-panel px-4 py-3 transition-colors hover:bg-panel2">
-            <div className="text-xs font-semibold text-mute">Saldo</div>
-            <div className="num text-[26px] font-semibold leading-tight text-accent">{balance === null ? "–" : fmtMoney(balance)}</div>
-            <div className="text-[11px] text-mute">wirtualnych monet</div>
+          <Link href="/portfel" className="group relative block overflow-hidden rounded-xl border border-accent/15 bg-gradient-to-br from-accent/[0.12] via-panel to-panel px-4 py-3 transition-all duration-200 hover:border-accent/40 hover:shadow-glow">
+            <span className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-accent/20 blur-2xl transition-transform duration-500 group-hover:scale-150" aria-hidden />
+            <div className="relative text-xs font-semibold text-mute">Saldo</div>
+            <div className="num relative text-[26px] font-semibold leading-tight text-accent">{balance === null ? "–" : <AnimatedNumber value={balance} format={fmtMoney} />}</div>
+            <div className="relative text-[11px] text-mute">wirtualnych monet</div>
           </Link>
           <div className="mt-3 flex items-center justify-between gap-2 px-1 text-xs text-mute">
             <span className="truncate">{email}</span>
@@ -112,8 +113,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-ground/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur lg:hidden">
           <Logo small />
-          <Link href="/portfel" className="num rounded-lg bg-panel px-3 py-1.5 text-lg font-semibold leading-none text-accent">
-            {balance === null ? "–" : fmtMoney(balance)}
+          <Link href="/portfel" className="num rounded-lg border border-accent/20 bg-accent/[0.08] px-3 py-1.5 text-lg font-semibold leading-none text-accent transition-transform active:scale-95">
+            {balance === null ? "–" : <AnimatedNumber value={balance} format={fmtMoney} />}
           </Link>
         </header>
 
@@ -125,14 +126,14 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {slip.items.length > 0 && !slip.open ? (
         <button onClick={() => slip.setOpen(true)}
-          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex items-center justify-between rounded-xl bg-accent px-4 py-3 text-accent-ink shadow-[0_10px_30px_-10px_rgba(43,210,131,.6)] sm:left-auto sm:w-80 lg:bottom-6 xl:hidden">
-          <span className="flex items-center gap-2 text-sm font-extrabold"><Ticket size={18} /> Kupon · {slip.items.length}</span>
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex animate-rise items-center transition-transform active:scale-[.98] justify-between rounded-xl bg-accent px-4 py-3 text-accent-ink shadow-[0_10px_30px_-10px_rgba(43,210,131,.6)] sm:left-auto sm:w-80 lg:bottom-6 xl:hidden">
+          <span className="flex items-center gap-2 text-sm font-extrabold"><Ticket size={18} /> Kupon · <span key={slip.items.length} className="inline-block animate-pop">{slip.items.length}</span></span>
           <span className="num text-lg font-bold">{slip.total ? slip.total.toFixed(2) : "…"}</span>
         </button>
       ) : null}
       {slip.open ? (
         <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true">
-          <button className="absolute inset-0 bg-black/60" onClick={() => slip.setOpen(false)} aria-label="Zamknij kupon" />
+          <button className="absolute inset-0 animate-fadeIn bg-black/60 backdrop-blur-sm" onClick={() => slip.setOpen(false)} aria-label="Zamknij kupon" />
           <div className="absolute bottom-0 right-0 max-h-[88vh] w-full animate-slideUp overflow-y-auto rounded-t-2xl bg-ground p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:top-0 sm:max-h-none sm:w-[380px] sm:rounded-none">
             <BetSlip onClose={() => slip.setOpen(false)} />
           </div>
@@ -143,8 +144,9 @@ export function Shell({ children }: { children: ReactNode }) {
         {NAV.filter((n) => ["/", "/mecze", "/live", "/kupony", "/grupy"].includes(n.href)).map(({ href, label, icon: Icon }) => {
           const on = isActive(path, href);
           return (
-            <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-bold ${on ? "text-accent" : "text-mute"}`}>
-              <Icon size={20} />
+            <Link key={href} href={href} className={`relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-bold transition-colors active:scale-95 ${on ? "text-accent" : "text-mute"}`}>
+              <span className={`absolute top-0 h-[2px] w-8 rounded-b bg-accent shadow-[0_0_10px_#2bd283] transition-transform duration-300 ${on ? "scale-x-100" : "scale-x-0"}`} aria-hidden />
+              <Icon size={20} className={on ? "animate-pop" : ""} />
               {label === "Dashboard" ? "Start" : label}
             </Link>
           );

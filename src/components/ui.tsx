@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { ago, STATUS_PL } from "@/lib/format";
 import { LEAGUE_BY_ID, flagUrl } from "@/lib/leagues";
@@ -74,7 +74,39 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function LiveDot() {
-  return <span className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulseDot rounded-full bg-live align-middle" />;
+  return (
+    <span className="relative mr-1.5 inline-flex h-1.5 w-1.5 align-middle" aria-hidden>
+      <span className="absolute inset-0 animate-ping rounded-full bg-live" />
+      <span className="relative h-1.5 w-1.5 rounded-full bg-live" />
+    </span>
+  );
+}
+
+/** Liczba, która płynnie „dojeżdża” do nowej wartości (saldo, zysk). */
+export function AnimatedNumber({ value, format, duration = 700 }: { value: number; format: (v: number) => string; duration?: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / duration);
+      const e = 1 - Math.pow(1 - k, 3);
+      const v = start + (value - start) * e;
+      from.current = v;
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration]);
+  return <>{format(shown)}</>;
 }
 
 export function LivePill({ children }: { children: ReactNode }) {
@@ -107,7 +139,18 @@ export function ErrorBox({ children }: { children: ReactNode }) {
 
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-line px-6 py-10 text-center text-sm text-mute">
+    <div className="animate-rise rounded-xl border border-dashed border-line bg-panel/40 px-6 py-10 text-center text-sm text-mute">
+      <svg viewBox="0 0 120 64" className="mx-auto mb-4 h-16 w-28" fill="none" aria-hidden>
+        <rect x="6" y="10" width="108" height="48" rx="6" stroke="#252c35" strokeWidth="2" />
+        <path d="M60 10v48" stroke="#252c35" strokeWidth="2" />
+        <circle cx="60" cy="34" r="10" stroke="#252c35" strokeWidth="2" />
+        <rect x="6" y="24" width="12" height="20" stroke="#252c35" strokeWidth="2" />
+        <rect x="102" y="24" width="12" height="20" stroke="#252c35" strokeWidth="2" />
+        <g className="origin-center animate-[drift_6s_ease-in-out_infinite]">
+          <circle cx="82" cy="30" r="7" fill="#1c2229" stroke="#2bd283" strokeWidth="1.6" />
+          <path d="M82 26.2l2.8 2-1 3.2h-3.6l-1-3.2z" fill="#2bd283" />
+        </g>
+      </svg>
       {children}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -135,23 +178,39 @@ export function Stat({ label, value, hint, tone, big }: { label: string; value: 
 
 /** Zachowane dla zgodności – kafelek z liczbą. */
 export function Kpi(props: { label: string; value: ReactNode; hint?: ReactNode; tone?: "pos" | "neg" | null }) {
-  return <div className="card card-pad"><Stat {...props} /></div>;
+  return <div className="card card-pad card-hover"><Stat {...props} /></div>;
 }
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode }[] }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth });
+    const onResize = () => { const b = wrap.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]'); if (b) setBar({ left: b.offsetLeft, width: b.offsetWidth }); };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [value, items.length]);
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+    <div ref={wrap} className="relative flex gap-1 overflow-x-auto border-b border-line" role="tablist">
       {items.map((it) => (
         <button
           key={it.id}
           role="tab"
           aria-selected={value === it.id}
           onClick={() => onChange(it.id)}
-          className={`-mb-px min-h-[40px] whitespace-nowrap border-b-2 px-3 text-sm font-bold transition-colors ${value === it.id ? "border-accent text-ink" : "border-transparent text-mute hover:text-ink"}`}
+          className={`relative min-h-[42px] whitespace-nowrap rounded-t-md px-3 text-sm font-bold transition-colors ${value === it.id ? "text-ink" : "text-mute hover:bg-panel/60 hover:text-ink"}`}
         >
           {it.label}
         </button>
       ))}
+      {bar ? (
+        <span
+          className="pointer-events-none absolute bottom-0 h-[2px] rounded-full bg-accent shadow-[0_0_12px_#2bd283] transition-[left,width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
+          style={{ left: bar.left, width: bar.width }}
+          aria-hidden
+        />
+      ) : null}
     </div>
   );
 }

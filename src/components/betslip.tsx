@@ -42,7 +42,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
         <>
           <ul className="max-h-[46vh] divide-y divide-line overflow-y-auto">
             {slip.items.map((i) => (
-              <li key={i.key} className={`px-4 py-3 ${i.changed === "gone" ? "bg-loss/10" : ""}`}>
+              <li key={i.key} className={`animate-rise px-4 py-3 transition-colors hover:bg-white/[0.02] ${i.changed === "gone" ? "bg-loss/10" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{i.pick_label}</div>

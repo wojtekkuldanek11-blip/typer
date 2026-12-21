@@ -2,12 +2,12 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmtMoney, fmtMoney0 } from "@/lib/format";
 
-const GRID = "#24282e";
+const GRID = "#1f252c";
 const AXIS = { fill: "#8a919b", fontSize: 11 };
 const tip = {
-  contentStyle: { background: "#1a1d21", border: "1px solid #24282e", borderRadius: 8, fontSize: 12 },
-  labelStyle: { color: "#8a919b" },
-  itemStyle: { color: "#e9ebee" },
+  contentStyle: { background: "rgba(21,26,31,.92)", border: "1px solid #2bd28333", borderRadius: 10, fontSize: 12, boxShadow: "0 12px 30px -10px rgba(0,0,0,.8)", backdropFilter: "blur(6px)" },
+  labelStyle: { color: "#8b96a3" },
+  itemStyle: { color: "#edf1f5", fontWeight: 700 },
 };
 
 export function BalanceChart({ data, height = 240 }: { data: { t: number; saldo: number }[]; height?: number }) {
@@ -17,16 +17,20 @@ export function BalanceChart({ data, height = 240 }: { data: { t: number; saldo:
       <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="g-saldo" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3ecf8e" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#3ecf8e" stopOpacity={0} />
+            <stop offset="0%" stopColor="#2bd283" stopOpacity={0.4} />
+            <stop offset="100%" stopColor="#2bd283" stopOpacity={0} />
           </linearGradient>
+          <filter id="g-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
         </defs>
-        <CartesianGrid stroke={GRID} vertical={false} />
+        <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 6" />
         <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tick={AXIS} tickLine={false} axisLine={false}
           tickFormatter={(t) => new Date(t).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit" })} minTickGap={40} />
         <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmtMoney0(v)} domain={["auto", "auto"]} />
-        <Tooltip {...tip} labelFormatter={(t) => new Date(Number(t)).toLocaleString("pl-PL")} formatter={(v) => [fmtMoney(Number(v)), "Saldo"]} />
-        <Area type="monotone" dataKey="saldo" stroke="#3ecf8e" strokeWidth={2} fill="url(#g-saldo)" isAnimationActive={false} />
+        <Tooltip {...tip} cursor={{ stroke: "#2bd283", strokeOpacity: 0.35, strokeDasharray: "4 4" }} labelFormatter={(t) => new Date(Number(t)).toLocaleString("pl-PL")} formatter={(v) => [fmtMoney(Number(v)), "Saldo"]} />
+        <Area type="monotone" dataKey="saldo" stroke="#2bd283" strokeWidth={2.5} fill="url(#g-saldo)" filter="url(#g-glow)" animationDuration={1100} animationEasing="ease-out"
+          activeDot={{ r: 5, fill: "#2bd283", stroke: "#0e1114", strokeWidth: 3 }} />
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -41,8 +45,8 @@ export function ProfitBars({ data, height = 220 }: { data: { day: string; zysk: 
         <XAxis dataKey="day" tick={AXIS} tickLine={false} axisLine={false} tickFormatter={(d) => d.slice(5).split("-").reverse().join(".")} minTickGap={20} />
         <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmtMoney0(v)} />
         <Tooltip {...tip} cursor={{ fill: "#ffffff08" }} formatter={(v) => [fmtMoney(Number(v)), "Zysk / strata"]} />
-        <Bar dataKey="zysk" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-          {data.map((d) => <Cell key={d.day} fill={d.zysk >= 0 ? "#3ecf8e" : "#f2555a"} />)}
+        <Bar dataKey="zysk" radius={[5, 5, 0, 0]} animationDuration={800} animationEasing="ease-out">
+          {data.map((d) => <Cell key={d.day} fill={d.zysk >= 0 ? "#2bd283" : "#ff5c62"} />)}
         </Bar>
       </BarChart>
     </ResponsiveContainer>
@@ -51,10 +55,10 @@ export function ProfitBars({ data, height = 220 }: { data: { day: string; zysk: 
 
 export function OutcomeDonut({ won, lost, voided, pending }: { won: number; lost: number; voided: number; pending: number }) {
   const data = [
-    { name: "Wygrane", value: won, color: "#3ecf8e" },
-    { name: "Przegrane", value: lost, color: "#f2555a" },
-    { name: "Zwroty", value: voided, color: "#f0b429" },
-    { name: "Oczekujące", value: pending, color: "#4a515b" },
+    { name: "Wygrane", value: won, color: "#2bd283" },
+    { name: "Przegrane", value: lost, color: "#ff5c62" },
+    { name: "Zwroty", value: voided, color: "#f5b83d" },
+    { name: "Oczekujące", value: pending, color: "#3a434e" },
   ].filter((d) => d.value > 0);
   if (!data.length) return <ChartEmpty height={180} text="Brak kuponów." />;
   return (
@@ -62,7 +66,7 @@ export function OutcomeDonut({ won, lost, voided, pending }: { won: number; lost
       <div className="h-[160px] w-[160px] flex-none">
         <ResponsiveContainer>
           <PieChart>
-            <Pie data={data} dataKey="value" innerRadius={48} outerRadius={72} stroke="none" isAnimationActive={false}>
+            <Pie data={data} dataKey="value" innerRadius={50} outerRadius={74} paddingAngle={3} cornerRadius={5} stroke="none" animationDuration={900}>
               {data.map((d) => <Cell key={d.name} fill={d.color} />)}
             </Pie>
             <Tooltip {...tip} />

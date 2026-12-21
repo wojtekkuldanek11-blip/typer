@@ -110,10 +110,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`animate-fadeIn rounded-lg px-4 py-2.5 text-sm font-semibold shadow-xl ${
+            className={`flex animate-toastIn items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold shadow-[0_18px_40px_-12px_rgba(0,0,0,.8)] ring-1 ring-black/10 ${
               t.kind === "ok" ? "bg-accent text-accent-ink" : t.kind === "err" ? "bg-loss text-white" : "bg-ink text-ground"
             }`}
           >
+            <span className="grid h-5 w-5 flex-none animate-pop place-items-center rounded-full bg-black/15 text-[12px] font-black" aria-hidden>{t.kind === "ok" ? "✓" : t.kind === "err" ? "!" : "i"}</span>
             {t.text}
           </div>
         ))}
