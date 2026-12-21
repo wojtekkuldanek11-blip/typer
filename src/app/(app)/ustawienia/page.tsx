@@ -98,6 +98,10 @@ export default function SettingsPage() {
             </div>
           </div>
           <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-3">
+            <input type="checkbox" className="h-4 w-4 accent-[#3ecf8e]" checked={s.showDerived} onChange={(e) => setS({ ...s, showDerived: e.target.checked })} />
+            <span className="text-sm">Pokazuj rynki z kursem wyliczonym (podwójna szansa, dokładny wynik, wynik 2. połowy…) – liczone z prawdziwych kursów bukmachera</span>
+          </label>
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
             <input type="checkbox" className="h-4 w-4 accent-[#3ecf8e]" checked={s.onlyWithOdds} onChange={(e) => setS({ ...s, onlyWithOdds: e.target.checked })} />
             <span className="text-sm">Na liście nadchodzących pokazuj tylko mecze z kursami</span>
           </label>

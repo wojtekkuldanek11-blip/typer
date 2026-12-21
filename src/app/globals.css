@@ -3,24 +3,28 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html, body { background: #0b0c0e; color: #e9ebee; }
-body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
-* { scrollbar-width: thin; scrollbar-color: #2a2f36 transparent; }
-.num { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+html, body { background: #0e1114; color: #edf1f5; }
+body { -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }
+* { scrollbar-width: thin; scrollbar-color: #2a323c transparent; }
+.num { font-family: "Saira Semi Condensed", Manrope, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+:focus-visible { outline: 2px solid #2bd283; outline-offset: 2px; }
 
 @layer components {
   .card { @apply rounded-xl border border-line bg-panel; }
   .card-pad { @apply p-4 sm:p-5; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 min-h-[40px]; }
+  .btn { @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40; }
   .btn-primary { @apply btn bg-accent text-accent-ink hover:brightness-110; }
-  .btn-ghost { @apply btn border border-line bg-panel2 text-ink hover:border-mute/50; }
+  .btn-ghost { @apply btn border border-line bg-panel2 text-ink hover:border-mute/40; }
   .btn-danger { @apply btn border border-loss/40 bg-loss/10 text-loss hover:bg-loss/20; }
-  .input { @apply w-full rounded-lg border border-line bg-base px-3 py-2.5 text-[16px] text-ink outline-none transition-colors placeholder:text-mute focus:border-accent/60 sm:text-sm; }
-  .label { @apply mb-1.5 block text-xs font-medium text-mute; }
-  .chip { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-mute transition-colors hover:text-ink; }
+  .input { @apply w-full rounded-lg border border-line bg-ground px-3 py-2.5 text-[16px] text-ink outline-none transition-colors placeholder:text-mute focus:border-accent/60 sm:text-sm; }
+  .label { @apply mb-1.5 block text-xs font-semibold text-mute; }
+  .chip { @apply inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-panel px-3 text-xs font-semibold text-mute transition-colors hover:text-ink; }
   .chip-on { @apply border-accent/50 bg-accent-soft text-accent; }
-  .th { @apply px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-mute; }
+  .th { @apply px-3 py-2.5 text-left text-xs font-semibold text-mute; }
   .td { @apply border-t border-line px-3 py-2.5 text-sm; }
+  .section-title { @apply text-base font-bold tracking-tight; }
+  .skeleton { @apply relative overflow-hidden rounded-lg bg-panel; }
+  .skeleton::after { content: ""; @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/[0.04] to-transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {

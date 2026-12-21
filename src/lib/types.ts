@@ -8,6 +8,8 @@ export type Team = {
   logo: string | null;
   score: number | null;
   form?: string;
+  /** kolor klubowy (hex bez #) */
+  color?: string | null;
 };
 
 export type GoalEvent = {
@@ -27,12 +29,15 @@ export type MainOdds = {
   draw: number | null;
   away: number | null;
   total: { line: number; over: number; under: number } | null;
+  /** handicap (DraftKings „spread”): linia dla gospodarzy, np. -1.5 */
+  spread?: { line: number; home: number; away: number } | null;
 };
 
 export type MatchEvent = {
   id: string;
   league: string;
   leagueName: string;
+  leagueLogo?: string | null;
   date: string;            // ISO
   day: string;             // klucz dnia ESPN (YYYYMMDD)
   state: EventState;
@@ -49,9 +54,10 @@ export type MatchEvent = {
 };
 
 export type MarketCode =
-  | "1X2" | "HT_1X2" | "OU" | "BTTS"
-  | "ANY_GOAL" | "FIRST_GOAL" | "LAST_GOAL" | "GOAL_2PLUS"
-  | "PLAYER_STAT" | "RED_CARD";
+  | "1X2" | "HT_1X2" | "SH_1X2" | "OU" | "BTTS" | "DC" | "DNB" | "CS" | "HANDICAP" | "FIRST_TEAM" | "BTTS_OR_O25"
+  | "HT_OU" | "TEAM_OU" | "HT_TEAM_OU" | "CORNERS_OU"
+  | "ANY_GOAL" | "FIRST_GOAL" | "LAST_GOAL" | "GOAL_2PLUS" | "GOAL_3PLUS"
+  | "PLAYER_STAT" | "RED_CARD" | "CARD";
 
 export type Outcome = {
   pick: string;
@@ -69,8 +75,10 @@ export type Market = {
   code: MarketCode;
   key: string;             // unikalny w obrębie meczu, np. "OU:2.5" albo "PLAYER_STAT:goalAssists"
   label: string;
-  group: "Wynik" | "Gole" | "Strzelcy" | "Zawodnicy";
+  group: "Wynik" | "Gole" | "Połowy" | "Drużyny" | "Strzelcy" | "Zawodnicy" | "Rożne";
   source: string;
+  /** true = kurs wyliczony modelem z prawdziwych kursów bukmachera (bukmacher nie podaje go wprost) */
+  derived?: boolean;
   outcomes: Outcome[];
 };
 
@@ -115,4 +123,5 @@ export type MatchDetail = {
   teamStats: { label: string; home: string; away: string; homeNum: number; awayNum: number }[];
   lineups: { teamId: string; formation: string | null; players: PlayerLine[] }[];
   hasPlayerStats: boolean;
+  corners: { home: number; away: number } | null;
 };

@@ -109,7 +109,7 @@ function Row({ b, open, onToggle }: { b: BetRow; open: boolean; onToggle: () => 
         <td className="td num text-right">{fmtOdds(b.total_odds)}</td>
         <td className={`td num text-right font-semibold ${p > 0 ? "text-win" : p < 0 ? "text-loss" : "text-mute"}`}>{b.status === "pending" ? "–" : fmtSigned(p)}</td>
       </tr>
-      {open ? <tr><td colSpan={6} className="border-t border-line bg-base p-3"><BetCard bet={b} /></td></tr> : null}
+      {open ? <tr><td colSpan={6} className="border-t border-line bg-ground p-3"><BetCard bet={b} /></td></tr> : null}
     </>
   );
 }

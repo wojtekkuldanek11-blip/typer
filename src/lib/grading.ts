@@ -3,6 +3,7 @@ import { minuteBase } from "./util";
 
 export type GradeInput = {
   market: string;
+  market_key?: string;
   pick: string;
   line: number | null;
   player_id: string | null;
@@ -12,7 +13,7 @@ export type GradeInput = {
 
 export type GradeContext = {
   event: MatchEvent | null;
-  detail: Pick<MatchDetail, "halftime" | "lineups" | "hasPlayerStats"> | null;
+  detail: (Pick<MatchDetail, "halftime" | "lineups" | "hasPlayerStats"> & { corners?: MatchDetail["corners"] }) | null;
   now: number;
 };
 
@@ -65,24 +66,70 @@ export function gradeSelection(sel: GradeInput, ctx: GradeContext): Grade {
   if (!reg) return noData("brak potwierdzonego wyniku");
   const scoreTxt = `${reg.home}:${reg.away}`;
 
+  const isOver = sel.pick.startsWith("O");
+  const ouGrade = (value: number, label: string): Grade => {
+    const line = Number(sel.line);
+    if (!Number.isFinite(line)) return { status: "void", note: "Brak linii" };
+    if (value === line) return { status: "void", note: `${label}: ${value} – równo z linią, zwrot` };
+    return { status: isOver === value > line ? "won" : "lost", note: `${label}: ${value}` };
+  };
+  const side = (sel.market_key ?? "").includes(":away") ? "away" : "home";
+
   switch (sel.market) {
     case "1X2": {
       const r = reg.home > reg.away ? "1" : reg.home < reg.away ? "2" : "X";
       return { status: r === sel.pick ? "won" : "lost", note: `Wynik ${scoreTxt}` };
     }
-    case "HT_1X2": {
+    case "DC": {
+      const ok = sel.pick === "1X" ? reg.home >= reg.away : sel.pick === "X2" ? reg.home <= reg.away : reg.home !== reg.away;
+      return { status: ok ? "won" : "lost", note: `Wynik ${scoreTxt}` };
+    }
+    case "DNB": {
+      if (reg.home === reg.away) return { status: "void", note: `Remis ${scoreTxt} – zwrot` };
+      const r = reg.home > reg.away ? "1" : "2";
+      return { status: r === sel.pick ? "won" : "lost", note: `Wynik ${scoreTxt}` };
+    }
+    case "CS": {
+      const [h, a] = sel.pick.split("-").map(Number);
+      return { status: reg.home === h && reg.away === a ? "won" : "lost", note: `Wynik ${scoreTxt}` };
+    }
+    case "HANDICAP": {
+      const line = Number(sel.line);
+      const diff = sel.pick === "1" ? reg.home + line - reg.away : reg.away - line - reg.home;
+      if (diff === 0) return { status: "void", note: `Wynik ${scoreTxt} – handicap równy, zwrot` };
+      return { status: diff > 0 ? "won" : "lost", note: `Wynik ${scoreTxt}` };
+    }
+    case "BTTS_OR_O25": {
+      const y = (reg.home > 0 && reg.away > 0) || reg.home + reg.away > 2.5;
+      return { status: (sel.pick === "Y") === y ? "won" : "lost", note: `Wynik ${scoreTxt}` };
+    }
+    case "FIRST_TEAM": {
+      const goals = regulationGoals(e);
+      if (!goals.length) return { status: sel.pick === "NONE" ? "won" : "lost", note: "Bez goli" };
+      const first = goals[0].teamId === e.home.id ? "1" : goals[0].teamId === e.away.id ? "2" : null;
+      if (!first) return noData("nie wiadomo, kto strzelił pierwszy");
+      return { status: first === sel.pick ? "won" : "lost", note: `Pierwszy gol: ${goals[0].minute}` };
+    }
+    case "HT_1X2":
+    case "SH_1X2":
+    case "HT_OU":
+    case "HT_TEAM_OU": {
       const ht = ctx.detail?.halftime;
       if (!ht) return noData("brak wyniku do przerwy");
-      const r = ht.home > ht.away ? "1" : ht.home < ht.away ? "2" : "X";
-      return { status: r === sel.pick ? "won" : "lost", note: `Do przerwy ${ht.home}:${ht.away}` };
+      if (sel.market === "HT_OU") return ouGrade(ht.home + ht.away, "Gole w 1. połowie");
+      if (sel.market === "HT_TEAM_OU") return ouGrade(side === "home" ? ht.home : ht.away, "Gole drużyny w 1. połowie");
+      const [h, a] = sel.market === "HT_1X2" ? [ht.home, ht.away] : [reg.home - ht.home, reg.away - ht.away];
+      const r = h > a ? "1" : h < a ? "2" : "X";
+      return { status: r === sel.pick ? "won" : "lost", note: `${sel.market === "HT_1X2" ? "1. połowa" : "2. połowa"} ${h}:${a}` };
     }
-    case "OU": {
-      const total = reg.home + reg.away;
-      const line = Number(sel.line);
-      if (!Number.isFinite(line)) return { status: "void", note: "Brak linii" };
-      if (total === line) return { status: "void", note: `Goli: ${total} – równo z linią, zwrot` };
-      const over = total > line;
-      return { status: (sel.pick === "O") === over ? "won" : "lost", note: `Goli: ${total}` };
+    case "OU":
+      return ouGrade(reg.home + reg.away, "Goli");
+    case "TEAM_OU":
+      return ouGrade(side === "home" ? reg.home : reg.away, "Gole drużyny");
+    case "CORNERS_OU": {
+      const c = ctx.detail?.corners;
+      if (!c) return noData("brak liczby rzutów rożnych");
+      return ouGrade(c.home + c.away, "Rzuty rożne");
     }
     case "BTTS": {
       const both = reg.home > 0 && reg.away > 0;
@@ -107,6 +154,13 @@ export function gradeSelection(sel: GradeInput, ctx: GradeContext): Grade {
       return { status: mine >= 1 ? "won" : "lost", note: `${player.name}: gole ${mine}` };
     case "GOAL_2PLUS":
       return { status: mine >= 2 ? "won" : "lost", note: `${player.name}: gole ${mine}` };
+    case "GOAL_3PLUS":
+      return { status: mine >= 3 ? "won" : "lost", note: `${player.name}: gole ${mine}` };
+    case "CARD": {
+      if (!ctx.detail.hasPlayerStats || !("yellowCards" in player.stats)) return noData("brak statystyk kartek");
+      const cards = (player.stats.yellowCards ?? 0) + (player.stats.redCards ?? 0);
+      return { status: cards > 0 ? "won" : "lost", note: `${player.name}: kartki ${cards}` };
+    }
     case "FIRST_GOAL":
       return goals.length
         ? { status: goals[0].playerId === pid ? "won" : "lost", note: `Pierwszy gol: ${goals[0].player} ${goals[0].minute}` }

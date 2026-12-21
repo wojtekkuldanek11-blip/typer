@@ -4,7 +4,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { DEFAULT_SETTINGS, sanitizeSettings, type UserSettings } from "@/lib/settings";
 import { postJson } from "@/lib/hooks";
 import { fmtMoney } from "@/lib/format";
-import { selectionSlot } from "@/lib/slots";
+import { clash } from "@/lib/slots";
 
 /* ------------------------- Aplikacja: saldo, ustawienia, toasty ------------------------- */
 
@@ -111,7 +111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={`animate-fadeIn rounded-lg px-4 py-2.5 text-sm font-semibold shadow-xl ${
-              t.kind === "ok" ? "bg-accent text-accent-ink" : t.kind === "err" ? "bg-loss text-white" : "bg-ink text-base"
+              t.kind === "ok" ? "bg-accent text-accent-ink" : t.kind === "err" ? "bg-loss text-white" : "bg-ink text-ground"
             }`}
           >
             {t.text}
@@ -235,13 +235,13 @@ function SlipProvider({ children }: { children: ReactNode }) {
     setPendingChanges(false);
     setItems((list) => {
       if (list.some((x) => x.key === it.key)) return list.filter((x) => x.key !== it.key);
-      const slot = selectionSlot(it.event_id, it.market_key, it.pick);
-      const clash = list.findIndex((x) => selectionSlot(x.event_id, x.market_key, x.pick) === slot);
-      if (clash >= 0) {
-        const copy = [...list];
-        copy[clash] = it;
-        toast("Zamieniono typ – te dwa typy wykluczają się nawzajem", "info");
-        return copy;
+      const conflicts = list.filter((x) => clash(x, it));
+      if (conflicts.length) {
+        const rest = list.filter((x) => !conflicts.includes(x));
+        toast(conflicts.some((x) => x.market_key === it.market_key)
+          ? "Zamieniono typ – na ten rynek można mieć jeden typ"
+          : "Zamieniono typ – tych typów nie można łączyć (jeden przesądza albo wyklucza drugi)", "info");
+        return [...rest, it];
       }
       return [...list, it];
     });

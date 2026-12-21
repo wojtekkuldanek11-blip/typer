@@ -1,7 +1,7 @@
 import "server-only";
 import { LEAGUE_BY_ID } from "./leagues";
 import { eventsForDays, findEvent, parseDetail, playerNames, propBets, summary } from "./espn";
-import { marketsFromMain, marketsFromProps } from "./markets";
+import { marketsDerived, marketsFromMain, marketsFromProps } from "./markets";
 import { matchOddsApiEvent, oddsApiEnabled, oddsApiLeague, oddsFromOddsApi } from "./oddsapi";
 import type { UserSettings } from "./settings";
 import { DEFAULT_SETTINGS, sanitizeSettings } from "./settings";
@@ -96,6 +96,8 @@ export async function matchBundle(league: string, id: string, settings: UserSett
     } catch (err: any) {
       errors.push(err.message ?? String(err));
     }
+    if (settings.showDerived) markets = markets.concat(marketsDerived(event, markets));
+    markets = sortMarkets(markets);
     if (!markets.length) {
       marketsNote = oddsApiEnabled() || !LEAGUE_BY_ID[league]?.oddsApiKey
         ? "Żaden dostawca nie podaje jeszcze kursów na ten mecz."
@@ -106,4 +108,14 @@ export async function matchBundle(league: string, id: string, settings: UserSett
     marketsNote = event.state === "in" ? "Mecz trwa – zakłady przyjmowane są tylko przed rozpoczęciem." : "Mecz zakończony.";
   }
   return { event, detail, markets, marketsNote, updatedAt: new Date().toISOString() };
+}
+
+const GROUP_ORDER = ["Wynik", "Gole", "Połowy", "Drużyny", "Strzelcy", "Zawodnicy", "Rożne"];
+const KEY_ORDER = ["1X2", "DC", "DNB", "HANDICAP", "OU", "BTTS", "BTTS_OR_O25", "FIRST_TEAM", "HT_1X2", "SH_1X2", "HT_OU", "CS"];
+function sortMarkets(list: Market[]): Market[] {
+  const k = (m: Market) => {
+    const i = KEY_ORDER.indexOf(m.code);
+    return GROUP_ORDER.indexOf(m.group) * 100 + (i < 0 ? 50 : i);
+  };
+  return [...list].sort((a, b) => k(a) - k(b));
 }

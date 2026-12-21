@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { usePoll } from "@/lib/hooks";
 import { useApp } from "@/components/providers";
 import { OddsButton, slipItem } from "@/components/match-row";
-import { Empty, ErrorBox, Freshness, LiveDot, Skeleton, Tabs, TeamLogo } from "@/components/ui";
+import { Empty, ErrorBox, Freshness, LeagueBadge, LivePill, Skeleton, Tabs, TeamLogo, teamColor } from "@/components/ui";
 import { dayLabel, fmtTime } from "@/lib/format";
 import type { Market, MatchDetail, MatchEvent } from "@/lib/types";
 
@@ -35,21 +35,48 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
         <Freshness updatedAt={poll.updatedAt} error={poll.error} loading={poll.loading} onReload={poll.reload} />
       </div>
 
-      <section className="card card-pad mb-4">
-        <div className="mb-4 flex items-center justify-between text-xs text-mute">
-          <span>{e.leagueName}{e.venue ? ` · ${e.venue}` : ""}</span>
-          {e.state === "in" ? <span className="font-bold text-live"><LiveDot />{e.clock || e.statusDetail}</span> :
-            e.state === "pre" ? <span className="capitalize">{dayLabel(e.date)} · {fmtTime(e.date)}</span> :
-            <span className="font-semibold">{e.statusDetail}</span>}
-        </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-          <TeamBlock name={e.home.name} logo={e.home.logo} form={e.home.form} />
-          <div className="text-center">
-            {e.state === "pre" ? <div className="num text-3xl font-bold text-mute">{fmtTime(e.date)}</div> :
-              <div key={`${e.home.score}-${e.away.score}`} className="num animate-flash rounded-lg px-3 text-4xl font-bold sm:text-5xl">{e.home.score ?? 0}:{e.away.score ?? 0}</div>}
-            {b.detail?.halftime && e.state !== "pre" ? <div className="mt-1 text-xs text-mute">do przerwy {b.detail.halftime.home}:{b.detail.halftime.away}</div> : null}
+      <section className="relative mb-5 overflow-hidden rounded-2xl border border-line bg-[#0b0e11]">
+        {/* kolory klubów jako poświata po obu stronach – „tablica wyników” */}
+        <div className="pointer-events-none absolute inset-0 opacity-[0.22]" aria-hidden
+          style={{ background: `radial-gradient(60% 120% at 0% 50%, ${teamColor(e.home.color)} 0%, transparent 60%), radial-gradient(60% 120% at 100% 50%, ${teamColor(e.away.color)} 0%, transparent 60%)` }} />
+        <div className="absolute inset-y-0 left-0 w-1.5" style={{ background: teamColor(e.home.color) }} aria-hidden />
+        <div className="absolute inset-y-0 right-0 w-1.5" style={{ background: teamColor(e.away.color) }} aria-hidden />
+        <div className="relative px-5 py-5 sm:px-8 sm:py-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-mute">
+            <LeagueBadge league={e.league} logo={e.leagueLogo} />
+            <span>{e.venue}</span>
           </div>
-          <TeamBlock name={e.away.name} logo={e.away.logo} form={e.away.form} />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+            <TeamBlock name={e.home.name} logo={e.home.logo} form={e.home.form} />
+            <div className="text-center">
+              {e.state === "pre" ? (
+                <>
+                  <div className="num text-4xl font-bold leading-none sm:text-6xl">{fmtTime(e.date)}</div>
+                  <div className="mt-2 text-xs font-semibold capitalize text-mute">{dayLabel(e.date)}</div>
+                </>
+              ) : (
+                <>
+                  <div key={`${e.home.score}-${e.away.score}`} className="num animate-flash rounded-lg px-2 text-5xl font-bold leading-none sm:text-7xl">
+                    {e.home.score ?? 0}<span className="px-1 text-mute/60 sm:px-2">:</span>{e.away.score ?? 0}
+                  </div>
+                  <div className="mt-2.5">
+                    {e.state === "in" ? <LivePill>{e.clock || e.statusDetail}</LivePill> : <span className="text-xs font-bold text-mute">{e.state === "void" ? "Przełożony" : "Koniec meczu"}</span>}
+                  </div>
+                  {b.detail?.halftime ? <div className="mt-1.5 text-xs text-mute">do przerwy {b.detail.halftime.home}:{b.detail.halftime.away}</div> : null}
+                </>
+              )}
+            </div>
+            <TeamBlock name={e.away.name} logo={e.away.logo} form={e.away.form} />
+          </div>
+          {e.goals.length ? (
+            <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-white/5 pt-4 text-xs text-mute">
+              {e.goals.map((g, i) => (
+                <div key={i} className={g.teamId === e.away.id ? "col-start-2 text-right" : "col-start-1"}>
+                  <span className="text-ink">{g.player}</span> <span className="num">{g.minute}</span>{g.penalty ? " (k.)" : ""}{g.ownGoal ? " (sam.)" : ""}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -72,13 +99,13 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
 
 function TeamBlock({ name, logo, form }: { name: string; logo: string | null; form?: string }) {
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-      <TeamLogo src={logo} size={56} />
-      <div className="w-full truncate font-semibold sm:text-lg">{name}</div>
+    <div className="flex min-w-0 flex-col items-center gap-2.5 text-center">
+      <TeamLogo src={logo} size={64} className="drop-shadow-[0_4px_16px_rgba(0,0,0,.5)]" />
+      <div className="w-full text-sm font-extrabold leading-tight sm:text-lg">{name}</div>
       {form ? (
         <div className="flex gap-1">
           {form.split("").slice(-5).map((r, i) => (
-            <span key={i} className={`grid h-5 w-5 place-items-center rounded text-[10px] font-bold ${r === "W" ? "bg-win/20 text-win" : r === "L" ? "bg-loss/20 text-loss" : "bg-panel2 text-mute"}`}>
+            <span key={i} title={r === "W" ? "Zwycięstwo" : r === "L" ? "Porażka" : "Remis"} className={`grid h-5 w-5 place-items-center rounded text-[10px] font-extrabold ${r === "W" ? "bg-win text-accent-ink" : r === "L" ? "bg-loss text-white" : "bg-[#3a434e] text-ink"}`}>
               {r === "W" ? "Z" : r === "L" ? "P" : "R"}
             </span>
           ))}
@@ -113,7 +140,9 @@ function Markets({ b }: { b: Bundle }) {
           <section key={m.key} className="card overflow-hidden">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
               <h3 className="text-sm font-semibold">{m.label}</h3>
-              <span className="text-[11px] text-mute">Kursy: {m.source}</span>
+              <span className="text-[11px] text-mute" title={m.derived ? "Bukmacher nie podaje tego rynku wprost – kurs wyliczony modelem z jego prawdziwych kursów na wynik i liczbę goli, z tą samą marżą" : undefined}>
+                {m.derived ? <span className="mr-1.5 rounded bg-warn/15 px-1.5 py-0.5 font-semibold text-warn">wyliczony</span> : null}Kursy: {m.source}
+              </span>
             </header>
             {player ? (
               <div className="flex flex-wrap gap-2 border-b border-line px-4 py-2">
@@ -125,7 +154,7 @@ function Markets({ b }: { b: Bundle }) {
                 <input className="input !min-h-0 !w-44 !py-1.5 text-xs" placeholder="Zawodnik…" value={q} onChange={(ev) => setQ(ev.target.value)} aria-label="Szukaj zawodnika" />
               </div>
             ) : null}
-            <div className={`grid gap-2 p-3 ${player ? "max-h-[420px] grid-cols-[repeat(auto-fill,minmax(170px,1fr))] overflow-y-auto" : m.outcomes.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+            <div className={`grid gap-2 p-3 ${player ? "max-h-[420px] grid-cols-[repeat(auto-fill,minmax(170px,1fr))] overflow-y-auto" : m.code === "CS" ? "grid-cols-[repeat(auto-fill,minmax(84px,1fr))]" : m.outcomes.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
               {outs.map((o) => (
                 <OddsButton key={o.pick} label={o.label} odds={o.odds} item={slipItem(e, m.key, m.label, o.pick, o.label, o.odds, m.source)} />
               ))}

@@ -1,9 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { usePoll } from "@/lib/hooks";
-import { MatchRow } from "@/components/match-row";
+import { LeagueGroup, MatchRow } from "@/components/match-row";
 import { Empty, ErrorBox, Freshness, PageHeader, Skeleton, Tabs } from "@/components/ui";
 import { dayLabel } from "@/lib/format";
 import { LEAGUE_BY_ID } from "@/lib/leagues";
@@ -15,9 +16,20 @@ type Range = "today" | "tomorrow" | "week" | "results";
 const localDay = (iso: string) => new Date(iso).toLocaleDateString("sv-SE");
 
 export default function MatchesPage() {
+  return <Suspense fallback={<Skeleton rows={6} />}><Matches /></Suspense>;
+}
+
+function Matches() {
   const { settings } = useApp();
+  const sp = useSearchParams();
+  const router = useRouter();
   const [range, setRange] = useState<Range>("today");
-  const [league, setLeague] = useState("all");
+  const [league, setLeagueState] = useState(sp.get("liga") ?? "all");
+  useEffect(() => setLeagueState(sp.get("liga") ?? "all"), [sp]);
+  const setLeague = (l: string) => {
+    setLeagueState(l);
+    router.replace(l === "all" ? "/mecze" : `/mecze?liga=${l}`, { scroll: false });
+  };
   const [q, setQ] = useState("");
   const [withOdds, setWithOdds] = useState(false);
   const view = range === "results" ? "results" : "all";
@@ -54,9 +66,9 @@ export default function MatchesPage() {
   return (
     <>
       <PageHeader title="Mecze" sub="Prawdziwe spotkania i kursy bukmacherów. Kliknij mecz, aby zobaczyć wszystkie zakłady." right={<Freshness updatedAt={poll.updatedAt} error={poll.error} loading={poll.loading} onReload={poll.reload} />} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-col gap-3">
         <Tabs value={range} onChange={setRange} items={[{ id: "today", label: "Dziś" }, { id: "tomorrow", label: "Jutro" }, { id: "week", label: "Nadchodzące" }, { id: "results", label: "Zakończone" }]} />
-        <label className="relative min-w-[200px] flex-1">
+        <label className="relative w-full max-w-md">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
           <input className="input pl-9" placeholder="Szukaj drużyny" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Szukaj drużyny" />
         </label>
@@ -80,14 +92,9 @@ export default function MatchesPage() {
             const [day] = k.split("|");
             const lg = evs[0];
             return (
-              <section key={k} className="card overflow-hidden">
-                <header className="flex items-center gap-2 border-b border-line bg-panel2/60 px-3 py-2 text-xs font-semibold">
-                  <span>{lg.leagueName}</span>
-                  <span className="font-normal text-mute">{LEAGUE_BY_ID[lg.league]?.country}</span>
-                  {day ? <span className="ml-auto font-normal capitalize text-mute">{day}</span> : null}
-                </header>
+              <LeagueGroup key={k} league={lg.league} logo={lg.leagueLogo} right={day ? <span className="capitalize">{day}</span> : `${evs.length} ${evs.length === 1 ? "mecz" : evs.length < 5 ? "mecze" : "meczów"}`}>
                 {evs.map((e) => <MatchRow key={e.id} e={e} />)}
-              </section>
+              </LeagueGroup>
             );
           })}
         </div>

@@ -14,6 +14,8 @@ export type UserSettings = {
   winTaxRate: number;
   /** … gdy jednorazowa wygrana przekracza próg (PL: 2280 zł) */
   winTaxThreshold: number;
+  /** pokazuj rynki wyliczane z kursów bukmachera (podwójna szansa, dokładny wynik itd.) */
+  showDerived: boolean;
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   stakeTax: 0.12,
   winTaxRate: 0.1,
   winTaxThreshold: 2280,
+  showDerived: true,
 };
 
 export function sanitizeSettings(raw: unknown): UserSettings {
@@ -41,6 +44,7 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     sgpMargin: frac(r.sgpMargin, DEFAULT_SETTINGS.sgpMargin, 0.25),
     stakeTax: frac(r.stakeTax, DEFAULT_SETTINGS.stakeTax, 0.5),
     winTaxRate: frac(r.winTaxRate, DEFAULT_SETTINGS.winTaxRate, 0.5),
+    showDerived: typeof r.showDerived === "boolean" ? r.showDerived : DEFAULT_SETTINGS.showDerived,
     winTaxThreshold: Number.isFinite(Number(r.winTaxThreshold)) && Number(r.winTaxThreshold) >= 0 ? Number(r.winTaxThreshold) : DEFAULT_SETTINGS.winTaxThreshold,
   };
 }

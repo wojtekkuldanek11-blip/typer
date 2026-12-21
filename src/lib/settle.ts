@@ -8,7 +8,7 @@ import type { MatchDetail } from "./types";
 
 type PendingRow = GradeInput & { id: string; bet_id: string; event_id: string; league: string };
 
-const TEAM_ONLY = new Set(["1X2", "OU", "BTTS"]);
+const TEAM_ONLY = new Set(["1X2", "OU", "BTTS", "DC", "DNB", "CS", "HANDICAP", "BTTS_OR_O25", "FIRST_TEAM", "TEAM_OU"]);
 
 export type SettleReport = { checked: number; graded: number; bets: Record<string, number>; errors: string[] };
 
@@ -24,7 +24,7 @@ export async function settlePending(opts: { userId?: string } = {}): Promise<Set
 
   let q = db
     .from("bet_selections")
-    .select("id, bet_id, event_id, league, kickoff, market, pick, line, player_id, stat, bets!inner(status)")
+    .select("id, bet_id, event_id, league, kickoff, market, market_key, pick, line, player_id, stat, bets!inner(status)")
     .eq("status", "pending")
     .eq("bets.status", "pending")
     .lte("kickoff", cutoff)

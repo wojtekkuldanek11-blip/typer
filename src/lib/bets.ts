@@ -6,7 +6,7 @@ import type { UserSettings } from "./settings";
 import { supabaseAdmin } from "./supabase/admin";
 import type { Selection } from "./types";
 import { isLeague } from "./leagues";
-import { selectionSlot } from "./slots";
+import { selectionSlots } from "./slots";
 import { applyFactor, quoteGroup, type Leg } from "./sgp";
 import type { Market } from "./types";
 
@@ -43,8 +43,8 @@ type SlipInput = Pick<z.infer<typeof PlaceBetSchema>, "selections" | "acceptChan
 
 /** Sprawdza typy na świeżych danych i wylicza kurs (z korelacją dla typów z jednego meczu). */
 export async function priceSlip(input: SlipInput, settings: UserSettings): Promise<PriceResult> {
-  const slots = input.selections.map((s) => selectionSlot(s.event_id, s.market_key, s.pick));
-  if (new Set(slots).size !== slots.length) return { ok: false, status: 400, error: "Na kuponie są typy, które się wykluczają (np. dwa wyniki tego samego meczu)." };
+  const slots = input.selections.flatMap((s) => selectionSlots(s.event_id, s.market_key, s.pick));
+  if (new Set(slots).size !== slots.length) return { ok: false, status: 400, error: "Na kuponie są typy, których nie można łączyć (wykluczają się albo jeden przesądza drugi)." };
 
   const now = Date.now();
   const changed: Changed[] = [];

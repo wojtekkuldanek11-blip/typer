@@ -1,12 +1,16 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
 import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Radio, Settings, Ticket, Wallet } from "lucide-react";
 import { useApp, useSlip } from "./providers";
 import { BetSlip } from "./betslip";
+import { Flag, LeagueMark } from "./ui";
 import { fmtMoney } from "@/lib/format";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { usePoll } from "@/lib/hooks";
+
+/* eslint-disable @next/next/no-img-element */
 
 export const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -19,8 +23,48 @@ export const NAV = [
   { href: "/ustawienia", label: "Ustawienia", icon: Settings },
 ];
 
+type LeagueItem = { id: string; name: string; country: string; flag: string; logo: string | null; active: boolean };
+
 function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path.startsWith(href);
+}
+
+function Logo({ small }: { small?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className={`grid place-items-center rounded-lg bg-accent text-accent-ink ${small ? "h-7 w-7" : "h-8 w-8"}`}>
+        <svg viewBox="0 0 24 24" className={small ? "h-4 w-4" : "h-[18px] w-[18px]"} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14M3 12h3M18 12h3" /><circle cx="12" cy="12" r="2.4" />
+        </svg>
+      </span>
+      <span className={`font-extrabold tracking-tight ${small ? "text-[15px]" : "text-base"}`}>Mój Typer</span>
+    </span>
+  );
+}
+
+function LeagueNav() {
+  const path = usePathname();
+  const sp = useSearchParams();
+  const current = path.startsWith("/mecze") ? sp.get("liga") : null;
+  const { data } = usePoll<LeagueItem[]>("/api/leagues", 0);
+  const list = (data ?? []).filter((l) => l.active);
+  if (!list.length) return null;
+  return (
+    <div className="mt-6 px-3">
+      <div className="mb-1.5 px-3 text-xs font-semibold text-mute">Twoje ligi</div>
+      <ul className="space-y-0.5">
+        {list.map((l) => (
+          <li key={l.id}>
+            <Link href={`/mecze?liga=${l.id}`} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors ${current === l.id ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
+              <LeagueMark name={l.name} logo={l.logo} size={18} />
+              <span className="min-w-0 flex-1 truncate">{l.name}</span>
+              <img src={l.flag} alt="" className="h-[11px] w-4 flex-none rounded-[2px] object-cover opacity-80" loading="lazy" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -35,89 +79,78 @@ export function Shell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
-      {/* Sidebar */}
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-[#0e1013] lg:flex">
-        <div className="flex items-center gap-2.5 px-5 py-5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-sm font-black text-accent-ink">T</span>
-          <div>
-            <div className="text-[15px] font-bold leading-tight">Mój Typer</div>
-            <div className="text-[11px] text-mute">wirtualne typowanie</div>
-          </div>
-        </div>
-        <nav className="flex-1 space-y-0.5 px-3">
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                isActive(path, href) ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"
-              }`}
-            >
-              <Icon size={18} className={isActive(path, href) ? "text-accent" : ""} />
-              {label}
-            </Link>
-          ))}
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-[#0b0e11] lg:flex">
+        <div className="px-5 pb-4 pt-5"><Logo /></div>
+        <nav className="space-y-0.5 px-3" aria-label="Główne">
+          {NAV.map(({ href, label, icon: Icon }) => {
+            const on = isActive(path, href);
+            return (
+              <Link key={href} href={href} className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-bold transition-colors ${on ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
+                {on ? <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" /> : null}
+                <Icon size={18} className={on ? "text-accent" : ""} />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="border-t border-line p-4">
-          <div className="text-xs text-mute">Saldo</div>
-          <div className="num text-xl font-semibold text-accent">{balance === null ? "–" : fmtMoney(balance)}</div>
-          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-mute">
+        <Suspense fallback={null}><LeagueNav /></Suspense>
+        <div className="mt-auto border-t border-line p-4">
+          <Link href="/portfel" className="block rounded-xl bg-panel px-4 py-3 transition-colors hover:bg-panel2">
+            <div className="text-xs font-semibold text-mute">Saldo</div>
+            <div className="num text-[26px] font-semibold leading-tight text-accent">{balance === null ? "–" : fmtMoney(balance)}</div>
+            <div className="text-[11px] text-mute">wirtualnych monet</div>
+          </Link>
+          <div className="mt-3 flex items-center justify-between gap-2 px-1 text-xs text-mute">
             <span className="truncate">{email}</span>
-            <button onClick={logout} className="rounded-md p-1.5 hover:bg-panel2 hover:text-ink" aria-label="Wyloguj">
-              <LogOut size={15} />
-            </button>
+            <button onClick={logout} className="rounded-md p-1.5 hover:bg-panel2 hover:text-ink" aria-label="Wyloguj"><LogOut size={15} /></button>
           </div>
         </div>
       </aside>
 
       <div className="min-w-0">
-        {/* Top bar (telefon) */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-base/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur lg:hidden">
-          <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-accent text-xs font-black text-accent-ink">T</span>
-            <span className="font-bold">Mój Typer</span>
-          </div>
-          <Link href="/portfel" className="num rounded-lg border border-line bg-panel px-3 py-1.5 text-sm font-semibold text-accent">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-ground/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur lg:hidden">
+          <Logo small />
+          <Link href="/portfel" className="num rounded-lg bg-panel px-3 py-1.5 text-lg font-semibold leading-none text-accent">
             {balance === null ? "–" : fmtMoney(balance)}
           </Link>
         </header>
 
-        <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <main className="min-w-0 pb-24 lg:pb-8">{children}</main>
-          <div className="hidden xl:block">
-            <div className="sticky top-6"><BetSlip /></div>
-          </div>
+        <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <main className="min-w-0 pb-28 lg:pb-8">{children}</main>
+          <div className="hidden xl:block"><div className="sticky top-6"><BetSlip /></div></div>
         </div>
       </div>
 
-      {/* Kupon na mniejszych ekranach */}
       {slip.items.length > 0 && !slip.open ? (
-        <button
-          onClick={() => slip.setOpen(true)}
-          className="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-bold text-accent-ink shadow-2xl lg:bottom-6 xl:hidden"
-        >
-          <Ticket size={18} /> Kupon ({slip.items.length})
+        <button onClick={() => slip.setOpen(true)}
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex items-center justify-between rounded-xl bg-accent px-4 py-3 text-accent-ink shadow-[0_10px_30px_-10px_rgba(43,210,131,.6)] sm:left-auto sm:w-80 lg:bottom-6 xl:hidden">
+          <span className="flex items-center gap-2 text-sm font-extrabold"><Ticket size={18} /> Kupon · {slip.items.length}</span>
+          <span className="num text-lg font-bold">{slip.total ? slip.total.toFixed(2) : "…"}</span>
         </button>
       ) : null}
       {slip.open ? (
         <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true">
           <button className="absolute inset-0 bg-black/60" onClick={() => slip.setOpen(false)} aria-label="Zamknij kupon" />
-          <div className="absolute bottom-0 right-0 max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-base p-3 sm:top-0 sm:max-h-none sm:w-[380px] sm:rounded-none">
+          <div className="absolute bottom-0 right-0 max-h-[88vh] w-full animate-slideUp overflow-y-auto rounded-t-2xl bg-ground p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:top-0 sm:max-h-none sm:w-[380px] sm:rounded-none">
             <BetSlip onClose={() => slip.setOpen(false)} />
           </div>
         </div>
       ) : null}
 
-      {/* Dolna nawigacja (telefon) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-[#0e1013]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        {NAV.filter((n) => ["/", "/mecze", "/live", "/kupony", "/portfel"].includes(n.href)).map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${isActive(path, href) ? "text-accent" : "text-mute"}`}>
-            <Icon size={20} />
-            {label}
-          </Link>
-        ))}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-[#0b0e11]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Główne">
+        {NAV.filter((n) => ["/", "/mecze", "/live", "/kupony", "/portfel"].includes(n.href)).map(({ href, label, icon: Icon }) => {
+          const on = isActive(path, href);
+          return (
+            <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-bold ${on ? "text-accent" : "text-mute"}`}>
+              <Icon size={20} />
+              {label === "Dashboard" ? "Start" : label}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );
 }
+
+export { Flag };

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useApp } from "@/components/providers";
 import { usePoll } from "@/lib/hooks";
-import { Empty, ErrorBox, Freshness, LiveDot, PageHeader, Skeleton, TeamLogo } from "@/components/ui";
+import { Empty, ErrorBox, Freshness, LeagueBadge, LivePill, PageHeader, Skeleton, TeamLogo, teamColor } from "@/components/ui";
 import { matchHref } from "@/components/match-row";
 import type { MatchEvent } from "@/lib/types";
 
@@ -36,37 +36,40 @@ export default function LivePage() {
 
 function LiveCard({ e }: { e: MatchEvent }) {
   const isLive = e.state === "in";
+  const hc = teamColor(e.home.color), ac = teamColor(e.away.color);
   return (
-    <Link href={matchHref(e)} className={`card block animate-fadeIn p-4 transition-colors hover:border-mute/40 ${isLive ? "border-live/30" : ""}`}>
-      <div className="mb-3 flex items-center justify-between text-xs">
-        <span className="text-mute">{e.leagueName}</span>
-        {isLive ? <span className="font-bold text-live"><LiveDot />{e.clock || e.statusDetail}</span> : <span className="font-semibold text-mute">{e.statusDetail || "Koniec"}</span>}
+    <Link href={matchHref(e)} className={`relative block overflow-hidden rounded-xl border bg-panel p-4 pl-5 transition-colors hover:border-mute/40 ${isLive ? "border-live/25" : "border-line"}`}>
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: `linear-gradient(${hc} 50%, ${ac} 50%)` }} aria-hidden />
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <LeagueBadge league={e.league} logo={e.leagueLogo} size="sm" />
+        {isLive ? <LivePill>{e.clock || e.statusDetail}</LivePill> : <span className="text-xs font-bold text-mute">Koniec</span>}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
-          <TeamLogo src={e.home.logo} size={36} />
-          <span className="w-full truncate text-sm font-semibold">{e.home.name}</span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TeamLogo src={e.home.logo} size={34} />
+          <span className="min-w-0 truncate text-sm font-extrabold">{e.home.short}</span>
         </div>
-        <div key={`${e.home.score}-${e.away.score}`} className="num animate-flash rounded-lg px-3 py-1 text-3xl font-bold">{e.home.score ?? 0}:{e.away.score ?? 0}</div>
-        <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
-          <TeamLogo src={e.away.logo} size={36} />
-          <span className="w-full truncate text-sm font-semibold">{e.away.name}</span>
+        <div key={`${e.home.score}-${e.away.score}`} className="num animate-flash rounded-lg px-2 text-[34px] font-bold leading-none">
+          {e.home.score ?? 0}<span className="px-1 text-mute">:</span>{e.away.score ?? 0}
+        </div>
+        <div className="flex min-w-0 flex-row-reverse items-center gap-2.5 text-right">
+          <TeamLogo src={e.away.logo} size={34} />
+          <span className="min-w-0 truncate text-sm font-extrabold">{e.away.short}</span>
         </div>
       </div>
       {e.goals.length || e.cards.some((c) => c.red) ? (
-        <ul className="mt-3 space-y-1 border-t border-line pt-3 text-xs">
-          {e.goals.map((g, i) => (
-            <li key={`g${i}`} className={`flex gap-2 ${g.teamId === e.away.id ? "flex-row-reverse text-right" : ""}`}>
-              <span className="num w-10 flex-none text-mute">{g.minute}</span>
-              <span>⚽ {g.player}{g.ownGoal ? " (sam.)" : ""}{g.penalty ? " (k.)" : ""}</span>
-            </li>
-          ))}
-          {e.cards.filter((c) => c.red).map((c, i) => (
-            <li key={`c${i}`} className={`flex gap-2 ${c.teamId === e.away.id ? "flex-row-reverse text-right" : ""}`}>
-              <span className="num w-10 flex-none text-mute">{c.minute}</span>
-              <span><span className="mr-1 inline-block h-3 w-2 rounded-sm bg-loss align-middle" />{c.player}</span>
-            </li>
-          ))}
+        <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-line pt-3 text-xs">
+          {[...e.goals.map((g) => ({ ...g, kind: "goal" as const })), ...e.cards.filter((c) => c.red).map((c) => ({ ...c, kind: "red" as const }))]
+            .sort((a, b) => parseInt(a.minute) - parseInt(b.minute))
+            .map((x, i) => (
+              <li key={i} className={`flex min-w-0 items-center gap-1.5 ${x.teamId === e.away.id ? "col-start-2 flex-row-reverse text-right" : "col-start-1"}`}>
+                <span className="num flex-none text-mute">{x.minute}</span>
+                {x.kind === "goal" ? (
+                  <svg viewBox="0 0 16 16" className="h-3 w-3 flex-none" aria-label="Gol"><circle cx="8" cy="8" r="7" fill="#edf1f5" /><path d="M8 4.5l2.6 1.9-1 3.1H6.4l-1-3.1z" fill="#0e1114" /></svg>
+                ) : <span className="inline-block h-3 w-2 flex-none rounded-[2px] bg-loss" aria-label="Czerwona kartka" />}
+                <span className="min-w-0 truncate">{x.player}{x.kind === "goal" && x.ownGoal ? " (sam.)" : ""}{x.kind === "goal" && x.penalty ? " (k.)" : ""}</span>
+              </li>
+            ))}
         </ul>
       ) : null}
     </Link>

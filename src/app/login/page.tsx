@@ -31,12 +31,14 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-screen place-items-center px-4">
       <form onSubmit={submit} className="card card-pad w-full max-w-sm animate-fadeIn space-y-4">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent font-black text-accent-ink">T</span>
-          <div>
-            <h1 className="text-lg font-bold leading-tight">Mój Typer</h1>
-            <p className="text-xs text-mute">{mode === "in" ? "Zaloguj się" : "Utwórz swoje konto"}</p>
-          </div>
+        <div>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-accent-ink">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14M3 12h3M18 12h3" /><circle cx="12" cy="12" r="2.4" />
+            </svg>
+          </span>
+          <h1 className="mt-4 text-2xl font-extrabold tracking-tight">{mode === "in" ? "Zaloguj się" : "Załóż konto"}</h1>
+          <p className="mt-1 text-sm text-mute">Prawdziwe mecze i kursy, wirtualne monety. Na start dostajesz 10 000.</p>
         </div>
         <div>
           <label className="label" htmlFor="email">E-mail</label>

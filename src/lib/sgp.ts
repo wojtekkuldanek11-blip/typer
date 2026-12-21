@@ -35,7 +35,10 @@ export type GroupQuote = {
   note: string | null;
 };
 
-const MODELED = new Set<MarketCode>(["1X2", "HT_1X2", "OU", "BTTS", "ANY_GOAL", "GOAL_2PLUS", "FIRST_GOAL", "LAST_GOAL"]);
+const MODELED = new Set<MarketCode>([
+  "1X2", "HT_1X2", "SH_1X2", "OU", "BTTS", "DC", "CS", "HANDICAP", "FIRST_TEAM", "BTTS_OR_O25",
+  "HT_OU", "TEAM_OU", "HT_TEAM_OU", "ANY_GOAL", "GOAL_2PLUS", "GOAL_3PLUS", "FIRST_GOAL", "LAST_GOAL",
+]);
 const KMAX = 10;
 const FIRST_HALF_SHARE = 0.45; // ok. 45% goli pada w 1. połowie
 const MAX_PLAYERS = 4;
@@ -109,7 +112,7 @@ type Player = { id: string; side: "home" | "away"; r: number };
 function playerRate(pid: string, markets: Market[], lam: { lh: number; la: number }): Player | null {
   const find = (code: MarketCode) => markets.find((m) => m.code === code)?.outcomes.find((o) => o.playerId === pid);
   const any = find("ANY_GOAL"), first = find("FIRST_GOAL"), two = find("GOAL_2PLUS");
-  const side = (any ?? first ?? two)?.teamSide;
+  const side = (any ?? first ?? two ?? find("GOAL_3PLUS"))?.teamSide;
   if (!side) return null;
   const l = side === "home" ? lam.lh : lam.la;
   const total = lam.lh + lam.la;
@@ -166,7 +169,8 @@ function allocations(n: number, rates: number[]): Alloc[] {
 /* ---------------- Wycena grupy typów z jednego meczu ---------------- */
 
 type Cond = {
-  score: ((h1: number, a1: number, H: number, A: number) => boolean)[];
+  /** warunki na wynik; zwracają prawdopodobieństwo 0..1 (zwykle 0 albo 1) */
+  score: ((h1: number, a1: number, H: number, A: number) => number)[];
   needHalves: boolean;
   any: { idx: number; min: number }[];
   first: number | "NONE" | null;
@@ -177,28 +181,71 @@ function emptyCond(): Cond {
   return { score: [], needHalves: false, any: [], first: null, last: null };
 }
 
+const b = (x: boolean) => (x ? 1 : 0);
+const sideOf = (key: string): "home" | "away" => (key.includes(":away:") ? "away" : "home");
+
 function addLeg(c: Cond, leg: Leg, pidx: Map<string, number>): boolean {
+  const line = Number(leg.line);
   switch (leg.market) {
     case "1X2":
-      c.score.push((_h1, _a1, H, A) => (leg.pick === "1" ? H > A : leg.pick === "2" ? H < A : H === A));
+      c.score.push((_h1, _a1, H, A) => b(leg.pick === "1" ? H > A : leg.pick === "2" ? H < A : H === A));
+      return true;
+    case "DC":
+      c.score.push((_h1, _a1, H, A) => b(leg.pick === "1X" ? H >= A : leg.pick === "X2" ? H <= A : H !== A));
+      return true;
+    case "CS": {
+      const [h, a] = leg.pick.split("-").map(Number);
+      c.score.push((_h1, _a1, H, A) => b(H === h && A === a));
+      return true;
+    }
+    case "HANDICAP":
+      c.score.push((_h1, _a1, H, A) => b(leg.pick === "1" ? H + line > A : A - line > H));
+      return true;
+    case "FIRST_TEAM":
+      c.score.push((_h1, _a1, H, A) => {
+        const N = H + A;
+        if (leg.pick === "NONE") return b(N === 0);
+        return N === 0 ? 0 : (leg.pick === "1" ? H : A) / N;
+      });
+      return true;
+    case "BTTS_OR_O25":
+      c.score.push((_h1, _a1, H, A) => { const y = (H > 0 && A > 0) || H + A > 2.5; return b(leg.pick === "Y" ? y : !y); });
       return true;
     case "HT_1X2":
       c.needHalves = true;
-      c.score.push((h1, a1) => (leg.pick === "1" ? h1 > a1 : leg.pick === "2" ? h1 < a1 : h1 === a1));
+      c.score.push((h1, a1) => b(leg.pick === "1" ? h1 > a1 : leg.pick === "2" ? h1 < a1 : h1 === a1));
       return true;
-    case "OU": {
-      const line = Number(leg.line);
-      c.score.push((_h1, _a1, H, A) => (leg.pick === "O" ? H + A > line : H + A < line));
+    case "SH_1X2":
+      c.needHalves = true;
+      c.score.push((h1, a1, H, A) => { const h2 = H - h1, a2 = A - a1; return b(leg.pick === "1" ? h2 > a2 : leg.pick === "2" ? h2 < a2 : h2 === a2); });
+      return true;
+    case "HT_OU":
+      c.needHalves = true;
+      c.score.push((h1, a1) => b(leg.pick.startsWith("O") ? h1 + a1 > line : h1 + a1 < line));
+      return true;
+    case "TEAM_OU": {
+      const home = sideOf(leg.marketKey) === "home";
+      c.score.push((_h1, _a1, H, A) => { const g = home ? H : A; return b(leg.pick.startsWith("O") ? g > line : g < line); });
       return true;
     }
+    case "HT_TEAM_OU": {
+      const home = sideOf(leg.marketKey) === "home";
+      c.needHalves = true;
+      c.score.push((h1, a1) => { const g = home ? h1 : a1; return b(leg.pick.startsWith("O") ? g > line : g < line); });
+      return true;
+    }
+    case "OU":
+      c.score.push((_h1, _a1, H, A) => b(leg.pick.startsWith("O") ? H + A > line : H + A < line));
+      return true;
     case "BTTS":
-      c.score.push((_h1, _a1, H, A) => (leg.pick === "Y" ? H > 0 && A > 0 : H === 0 || A === 0));
+      c.score.push((_h1, _a1, H, A) => b(leg.pick === "Y" ? H > 0 && A > 0 : H === 0 || A === 0));
       return true;
     case "ANY_GOAL":
-    case "GOAL_2PLUS": {
+    case "GOAL_2PLUS":
+    case "GOAL_3PLUS": {
       const i = leg.playerId ? pidx.get(leg.playerId) : undefined;
       if (i === undefined) return false;
-      c.any.push({ idx: i, min: leg.market === "ANY_GOAL" ? 1 : 2 });
+      c.any.push({ idx: i, min: leg.market === "ANY_GOAL" ? 1 : leg.market === "GOAL_2PLUS" ? 2 : 3 });
       return true;
     }
     case "FIRST_GOAL":
@@ -210,6 +257,13 @@ function addLeg(c: Cond, leg: Leg, pidx: Map<string, number>): boolean {
     }
   }
   return false;
+}
+
+/** Prawdopodobieństwo (bez marży) pojedynczego typu „drużynowego” z modelu – do kursów wyliczanych. */
+export function modelProbability(market: MarketCode, marketKey: string, pick: string, line: number | null, lam: { lh: number; la: number }): number {
+  const c = emptyCond();
+  if (!addLeg(c, { market, marketKey, pick, line, playerId: null, odds: 2 }, new Map())) return 0;
+  return probability(c, lam, []);
 }
 
 function probability(c: Cond, lam: { lh: number; la: number }, players: Player[]): number {
@@ -257,14 +311,18 @@ function probability(c: Cond, lam: { lh: number; la: number }, players: Player[]
     const K = 7;
     for (let i1 = 0; i1 <= K; i1++) for (let j1 = 0; j1 <= K; j1++) for (let i2 = 0; i2 <= K; i2++) for (let j2 = 0; j2 <= K; j2++) {
       const H = i1 + i2, A = j1 + j2;
-      if (!c.score.every((f) => f(i1, j1, H, A))) continue;
-      p += h1[i1] * a1[j1] * h2[i2] * a2[j2] * playerCond(H, A);
+      let sc = 1;
+      for (const f of c.score) { sc *= f(i1, j1, H, A); if (!sc) break; }
+      if (!sc) continue;
+      p += h1[i1] * a1[j1] * h2[i2] * a2[j2] * sc * playerCond(H, A);
     }
   } else {
     const th = poissonTable(lam.lh), ta = poissonTable(lam.la);
     for (let H = 0; H <= KMAX; H++) for (let A = 0; A <= KMAX; A++) {
-      if (!c.score.every((f) => f(0, 0, H, A))) continue;
-      p += th[H] * ta[A] * playerCond(H, A);
+      let sc = 1;
+      for (const f of c.score) { sc *= f(0, 0, H, A); if (!sc) break; }
+      if (!sc) continue;
+      p += th[H] * ta[A] * sc * playerCond(H, A);
     }
   }
   return p;

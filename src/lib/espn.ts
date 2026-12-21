@@ -25,11 +25,23 @@ async function getJson(url: string, revalidate: number): Promise<Json> {
 /* ---------------- Kalendarz ligi (które dni mają mecze) ---------------- */
 
 const calendarMemo = new Map<string, { at: number; days: Set<string> | null }>();
+const logoMemo = new Map<string, string>();
+
+function rememberLogo(league: string, data: Json) {
+  const logos: Json[] = data?.leagues?.[0]?.logos ?? [];
+  const dark = logos.find((l) => (l.rel ?? []).includes("dark"))?.href ?? logos[0]?.href;
+  if (typeof dark === "string" && dark.startsWith("https://")) logoMemo.set(league, dark);
+}
+
+export function leagueLogo(league: string): string | null {
+  return logoMemo.get(league) ?? null;
+}
 
 export async function leagueCalendar(league: string): Promise<Set<string> | null> {
   const memo = calendarMemo.get(league);
   if (memo && Date.now() - memo.at < 6 * 3600_000) return memo.days;
   const data = await getJson(`${SITE}/${league}/scoreboard`, 6 * 3600);
+  rememberLogo(league, data);
   const cal: Json[] = data?.leagues?.[0]?.calendar ?? [];
   const days = new Set<string>();
   for (const c of cal) {
@@ -66,8 +78,14 @@ export function parseMainOdds(comp: Json): MainOdds | null {
   const over = americanToDecimal(overNode?.odds ?? o.overOdds);
   const under = americanToDecimal(underNode?.odds ?? o.underOdds);
   if (Number.isFinite(line) && line > 0 && over && under) total = { line, over, under };
+  let spread: MainOdds["spread"] = null;
+  const sh = o.pointSpread?.home?.current ?? o.pointSpread?.home?.close ?? o.pointSpread?.home?.open;
+  const sa = o.pointSpread?.away?.current ?? o.pointSpread?.away?.close ?? o.pointSpread?.away?.open;
+  const sLine = parseFloat(String(sh?.line ?? ""));
+  const sHome = americanToDecimal(sh?.odds), sAway = americanToDecimal(sa?.odds);
+  if (Number.isFinite(sLine) && sHome && sAway && Math.abs(parseFloat(String(sa?.line)) + sLine) < 0.01) spread = { line: sLine, home: sHome, away: sAway };
   if (!home && !away && !draw && !total) return null;
-  return { source: `${o.provider?.displayName ?? o.provider?.name ?? "Bukmacher"} (ESPN)`, home, draw, away, total };
+  return { source: `${o.provider?.displayName ?? o.provider?.name ?? "Bukmacher"} (ESPN)`, home, draw, away, total, spread };
 }
 
 function team(c: Json): Team {
@@ -82,6 +100,7 @@ function team(c: Json): Team {
     logo: t.logo ?? t.logos?.[0]?.href ?? null,
     score: Number.isFinite(score) ? score : null,
     form: c?.form,
+    color: /^[0-9a-f]{6}$/i.test(t.color ?? "") ? t.color : null,
   };
 }
 
@@ -122,6 +141,7 @@ export function normalizeEvent(e: Json, league: string, day?: string): MatchEven
     id: String(e.id),
     league,
     leagueName: LEAGUE_BY_ID[league]?.name ?? league,
+    leagueLogo: logoMemo.get(league) ?? null,
     date: e.date ?? comp.date,
     day: day ?? dayKeyFromIso(e.date ?? comp.date),
     state,
@@ -142,6 +162,7 @@ export function normalizeEvent(e: Json, league: string, day?: string): MatchEven
 
 export async function scoreboardDay(league: string, day: string, revalidate: number): Promise<MatchEvent[]> {
   const data = await getJson(`${SITE}/${league}/scoreboard?dates=${day}`, revalidate);
+  rememberLogo(league, data);
   return (data?.events ?? []).map((e: Json) => normalizeEvent(e, league, day));
 }
 
@@ -300,7 +321,9 @@ export function parseDetail(raw: Json, event: MatchEvent): MatchDetail {
     return { teamId, formation: r.formation ?? null, players };
   });
 
-  return { event, halftime, regulation, timeline, teamStats, lineups, hasPlayerStats };
+  const ch = statOf(sHome, "wonCorners"), ca = statOf(sAway, "wonCorners");
+  const corners = ch !== undefined && ca !== undefined && Number.isFinite(Number(ch)) && Number.isFinite(Number(ca)) ? { home: Number(ch), away: Number(ca) } : null;
+  return { event, halftime, regulation, timeline, teamStats, lineups, hasPlayerStats, corners };
 }
 
 /* ---------------- Kursy DraftKings na zakłady dodatkowe ---------------- */

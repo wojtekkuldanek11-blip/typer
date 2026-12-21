@@ -34,7 +34,10 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
       </header>
 
       {!slip.items.length ? (
-        <p className="px-4 py-8 text-center text-sm text-mute">Kliknij kurs przy meczu, aby dodać typ. Kilka typów z różnych meczów tworzy kupon AKO – kursy się mnożą.</p>
+        <div className="px-5 py-8 text-center">
+          <p className="text-sm font-semibold">Kupon jest pusty</p>
+          <p className="mt-1 text-xs leading-relaxed text-mute">Kliknij kurs przy meczu, żeby dodać typ. Typy z różnych meczów tworzą kupon AKO, a z jednego meczu – kreator zakładów.</p>
+        </div>
       ) : (
         <>
           <ul className="max-h-[46vh] divide-y divide-line overflow-y-auto">
@@ -48,7 +51,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
                   </div>
                   <div className="flex flex-none items-center gap-1">
                     {i.changed === "up" ? <ArrowUp size={14} className="text-win" /> : i.changed === "down" ? <ArrowDown size={14} className="text-loss" /> : null}
-                    <span className="num text-sm font-bold">{i.changed === "gone" ? "–" : fmtOdds(i.odds)}</span>
+                    <span className="num text-lg font-semibold leading-none">{i.changed === "gone" ? "–" : fmtOdds(i.odds)}</span>
                     <button onClick={() => slip.remove(i.key)} className="rounded p-1 text-mute hover:text-ink" aria-label="Usuń typ"><X size={15} /></button>
                   </div>
                 </div>
@@ -56,7 +59,12 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
               </li>
             ))}
           </ul>
-          <div className="space-y-3 border-t border-line bg-panel2/40 px-4 py-4">
+          {/* perforacja jak na papierowym kuponie */}
+          <div className="relative h-0 border-t border-dashed border-line" aria-hidden>
+            <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-ground" />
+            <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-ground" />
+          </div>
+          <div className="space-y-3 bg-panel2/40 px-4 py-4">
             <div>
               <label htmlFor="stake" className="label">Stawka (monety)</label>
               <input id="stake" inputMode="decimal" className="input num" value={slip.stake} onChange={(e) => slip.setStake(e.target.value)} />
@@ -68,7 +76,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
               </div>
             </div>
             <div className="space-y-1 text-sm">
-              <div className="flex justify-between text-mute"><span>Kurs łączny</span><span className="num font-semibold text-ink">{total ? fmtOdds(total) : "…"}</span></div>
+              <div className="flex justify-between text-mute"><span>Kurs łączny</span><span className="num text-xl font-semibold leading-none text-ink">{total ? fmtOdds(total) : "…"}</span></div>
               {settings.stakeTax > 0 ? (
                 <>
                   <div className="flex justify-between text-xs text-mute"><span>Podatek od gier ({Math.round(settings.stakeTax * 100)}%)</span><span className="num">−{fmtMoney(tax.stakeTaxAmount)}</span></div>
@@ -81,7 +89,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
                   <div className="flex justify-between text-xs text-mute"><span>Podatek od wygranej ({Math.round(settings.winTaxRate * 100)}%, &gt; {fmtMoney(settings.winTaxThreshold)})</span><span className="num">−{fmtMoney(tax.winTax)}</span></div>
                 </>
               ) : null}
-              <div className="flex justify-between text-mute"><span>Możliwa wygrana</span><span className="num text-lg font-bold text-accent">{total ? fmtMoney(tax.payout) : "…"}</span></div>
+              <div className="flex justify-between text-mute"><span>Możliwa wygrana</span><span className="num text-2xl font-bold leading-none text-accent">{total ? fmtMoney(tax.payout) : "…"}</span></div>
               <div className="flex justify-between text-xs text-mute"><span>Zysk netto</span><span className="num">{total ? fmtMoney(tax.payout - stake) : "…"}</span></div>
             </div>
             {tooMuch ? <div className="text-xs text-loss">Stawka większa niż saldo ({fmtMoney(balance ?? 0)}).</div> : null}
