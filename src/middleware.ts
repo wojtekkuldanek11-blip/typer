@@ -25,11 +25,15 @@ export async function middleware(req: NextRequest) {
     const to = req.nextUrl.clone();
     to.pathname = "/login";
     to.search = "";
+    // link z zaproszeniem do grupy ma przetrwać logowanie
+    const kod = req.nextUrl.searchParams.get("kod");
+    if (path === "/grupy" && kod && /^[A-Za-z0-9]{4,12}$/.test(kod)) to.searchParams.set("kod", kod);
     return NextResponse.redirect(to);
   }
   if (data.user && path.startsWith("/login")) {
     const to = req.nextUrl.clone();
-    to.pathname = "/";
+    const kod = req.nextUrl.searchParams.get("kod");
+    to.pathname = kod ? "/grupy" : "/";
     return NextResponse.redirect(to);
   }
   return res;

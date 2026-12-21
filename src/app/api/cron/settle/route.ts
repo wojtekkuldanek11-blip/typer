@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { settlePending } from "@/lib/settle";
+import { finishAllExpired } from "@/lib/groups";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,8 @@ async function handle(req: Request) {
     return NextResponse.json({ error: "Brak dostępu" }, { status: 401 });
   }
   const report = await settlePending();
-  return NextResponse.json(report);
+  const challengesFinished = await finishAllExpired().catch(() => 0);
+  return NextResponse.json({ ...report, challengesFinished });
 }
 
 export const GET = handle;

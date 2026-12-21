@@ -27,6 +27,7 @@ export type SelectionRow = {
 
 export type BetRow = {
   id: string;
+  user_id?: string;
   kind: "single" | "acca";
   stake: number;
   total_odds: number;
@@ -43,7 +44,7 @@ export type BetRow = {
 
 export type TxRow = {
   id: string;
-  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset";
+  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset" | "challenge" | "challenge_win";
   amount: number;
   balance_after: number;
   bet_id: string | null;

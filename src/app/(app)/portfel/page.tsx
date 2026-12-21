@@ -7,7 +7,7 @@ import { summarize } from "@/lib/analytics";
 import { Empty, Kpi, PageHeader, Skeleton } from "@/components/ui";
 import { fmtDateTime, fmtMoney, fmtSigned } from "@/lib/format";
 
-const TYPE_PL: Record<string, string> = { deposit: "Doładowanie", withdraw: "Wypłata", stake: "Stawka kuponu", payout: "Wygrana", refund: "Zwrot", reset: "Reset konta" };
+const TYPE_PL: Record<string, string> = { deposit: "Doładowanie", withdraw: "Wypłata", stake: "Stawka kuponu", payout: "Wygrana", refund: "Zwrot", reset: "Reset konta", challenge: "Wpisowe (wyzwanie)", challenge_win: "Wygrane wyzwanie" };
 
 export default function WalletPage() {
   const { balance, toast, refresh, bump } = useApp();

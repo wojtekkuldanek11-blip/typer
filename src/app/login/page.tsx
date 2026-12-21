@@ -24,7 +24,8 @@ export default function LoginPage() {
     if (mode === "up" && !res.data.session) {
       return setMsg({ ok: true, text: "Konto utworzone. Potwierdź adres e-mail (link w skrzynce) albo wyłącz potwierdzanie w Supabase: Authentication → Providers → Email." });
     }
-    router.replace("/");
+    const kod = new URLSearchParams(window.location.search).get("kod");
+    router.replace(kod && /^[A-Za-z0-9]{4,12}$/.test(kod) ? `/grupy?kod=${kod}` : "/");
     router.refresh();
   };
 

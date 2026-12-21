@@ -1,35 +1,45 @@
 import type { Config } from "tailwindcss";
 
+/*
+ * Kierunek: tablica wyników na wieczornym stadionie.
+ * Grafitowe tło, biel, zieleń murawy jako jedyny akcent; liczby (wyniki, kursy, saldo)
+ * w wąskim kroju jak na stadionowym telebimie.
+ */
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        base: "#0b0c0e",
-        panel: "#131518",
-        panel2: "#1a1d21",
-        line: "#24282e",
-        ink: "#e9ebee",
-        mute: "#8a919b",
-        accent: { DEFAULT: "#3ecf8e", soft: "#3ecf8e1f", ink: "#06140d" },
-        win: "#3ecf8e",
-        loss: "#f2555a",
-        warn: "#f0b429",
-        live: "#ff4d57",
+        ground: "#0e1114",
+        panel: "#151a1f",
+        panel2: "#1c2229",
+        line: "#252c35",
+        ink: "#edf1f5",
+        mute: "#8b96a3",
+        accent: { DEFAULT: "#2bd283", soft: "#2bd2831a", ink: "#04170d" },
+        win: "#2bd283",
+        loss: "#ff5c62",
+        warn: "#f5b83d",
+        live: "#ff4d5a",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        num: ["'JetBrains Mono'", "ui-monospace", "monospace"],
+        sans: ["Manrope", "system-ui", "sans-serif"],
+        num: ["'Saira Semi Condensed'", "Manrope", "sans-serif"],
       },
+      borderRadius: { xl: "14px" },
       keyframes: {
         pulseDot: { "50%": { opacity: "0.25" } },
-        fadeIn: { from: { opacity: "0", transform: "translateY(4px)" }, to: { opacity: "1", transform: "none" } },
-        flash: { "0%": { backgroundColor: "#3ecf8e40" }, "100%": { backgroundColor: "transparent" } },
+        fadeIn: { from: { opacity: "0" }, to: { opacity: "1" } },
+        flash: { "0%": { backgroundColor: "#2bd28355", color: "#04170d" }, "100%": { backgroundColor: "transparent" } },
+        shimmer: { "100%": { transform: "translateX(100%)" } },
+        slideUp: { from: { transform: "translateY(100%)" }, to: { transform: "none" } },
       },
       animation: {
         pulseDot: "pulseDot 1.2s ease-in-out infinite",
-        fadeIn: "fadeIn .25s ease-out",
-        flash: "flash 1.5s ease-out",
+        fadeIn: "fadeIn .2s ease-out",
+        flash: "flash 2s ease-out",
+        slideUp: "slideUp .25s cubic-bezier(.2,.8,.2,1)",
+        shimmer: "shimmer 1.4s infinite",
       },
     },
   },

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Radio, Settings, Ticket, Wallet } from "lucide-react";
+import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Radio, Settings, Ticket, Users, Wallet } from "lucide-react";
 import { useApp, useSlip } from "./providers";
 import { BetSlip } from "./betslip";
 import { Flag, LeagueMark } from "./ui";
@@ -17,6 +17,7 @@ export const NAV = [
   { href: "/mecze", label: "Mecze", icon: CalendarDays },
   { href: "/live", label: "LIVE", icon: Radio },
   { href: "/kupony", label: "Kupony", icon: Ticket },
+  { href: "/grupy", label: "Grupy", icon: Users },
   { href: "/historia", label: "Historia", icon: History },
   { href: "/statystyki", label: "Statystyki", icon: BarChart3 },
   { href: "/portfel", label: "Portfel", icon: Wallet },
@@ -139,7 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
       ) : null}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-[#0b0e11]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Główne">
-        {NAV.filter((n) => ["/", "/mecze", "/live", "/kupony", "/portfel"].includes(n.href)).map(({ href, label, icon: Icon }) => {
+        {NAV.filter((n) => ["/", "/mecze", "/live", "/kupony", "/grupy"].includes(n.href)).map(({ href, label, icon: Icon }) => {
           const on = isActive(path, href);
           return (
             <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-bold ${on ? "text-accent" : "text-mute"}`}>

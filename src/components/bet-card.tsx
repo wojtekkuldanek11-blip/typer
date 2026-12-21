@@ -11,10 +11,10 @@ import { postJson } from "@/lib/hooks";
 const ICON: Record<string, string> = { won: "✓", lost: "✕", void: "↺", pending: "•" };
 const ICON_CLS: Record<string, string> = { won: "text-win", lost: "text-loss", void: "text-warn", pending: "text-mute" };
 
-export function BetCard({ bet, live }: { bet: BetRow; live?: Map<string, MatchEvent> }) {
+export function BetCard({ bet, live, readOnly }: { bet: BetRow; live?: Map<string, MatchEvent>; readOnly?: boolean }) {
   const { toast, refresh, bump } = useApp();
   const [busy, setBusy] = useState(false);
-  const canCancel = bet.status === "pending" && bet.bet_selections.every((s) => Date.parse(s.kickoff) > Date.now());
+  const canCancel = !readOnly && bet.status === "pending" && bet.bet_selections.every((s) => Date.parse(s.kickoff) > Date.now());
   const net = bet.status === "pending" ? null : bet.payout - bet.stake;
 
   const cancel = async () => {
