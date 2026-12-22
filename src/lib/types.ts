@@ -31,6 +31,8 @@ export type MainOdds = {
   total: { line: number; over: number; under: number } | null;
   /** handicap (DraftKings „spread”): linia dla gospodarzy, np. -1.5 */
   spread?: { line: number; home: number; away: number } | null;
+  /** jeden z kursów wyliczony z pozostałych, bo bukmacher go zdjął (tylko do wyceny wykupu, nie do obstawiania) */
+  implied?: boolean;
 };
 
 export type MatchEvent = {
@@ -54,6 +56,8 @@ export type MatchEvent = {
   odds: MainOdds | null;
   /** kursy w trakcie meczu (tylko bieżące, bez cofania się do kursów sprzed meczu); null = zawieszone lub brak */
   liveOdds?: MainOdds | null;
+  /** dlaczego nie można teraz obstawiać na żywo; null = można */
+  liveClosed?: string | null;
   venue?: string;
 };
 

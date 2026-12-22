@@ -242,10 +242,11 @@ function SlipProvider({ children }: { children: ReactNode }) {
     setPendingChanges(false);
     setItems((list) => {
       if (list.some((x) => x.key === it.key)) return list.filter((x) => x.key !== it.key);
-      const conflicts = list.filter((x) => clash(x, it));
+      const started = Date.parse(it.kickoff) <= Date.now();
+      const conflicts = list.filter((x) => clash(x, it) || (started && x.event_id === it.event_id));
       if (conflicts.length) {
         const rest = list.filter((x) => !conflicts.includes(x));
-        toast(conflicts.some((x) => x.market_key === it.market_key)
+        toast(started ? "Zamieniono typ – na żywo można mieć jeden typ z meczu" : conflicts.some((x) => x.market_key === it.market_key)
           ? "Zamieniono typ – na ten rynek można mieć jeden typ"
           : "Zamieniono typ – tych typów nie można łączyć (jeden przesądza albo wyklucza drugi)", "info");
         return [...rest, it];

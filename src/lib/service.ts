@@ -1,6 +1,7 @@
 import "server-only";
 import { LEAGUE_BY_ID } from "./leagues";
 import { eventsForDays, findEvent, nextCupEvents, parseDetail, playerNames, propBets, summary } from "./espn";
+import { liveBlock, liveMarkets } from "./live-bets";
 import { marketsDerived, marketsFromMain, marketsFromProps } from "./markets";
 import { matchOddsApiEvent, oddsApiEnabled, oddsApiLeague, oddsFromOddsApi } from "./oddsapi";
 import type { UserSettings } from "./settings";
@@ -109,8 +110,12 @@ export async function matchBundle(league: string, id: string, settings: UserSett
         : "DraftKings nie wycenia tego meczu. Dodaj klucz ODDS_API_KEY i włącz tę ligę w Ustawieniach, aby pobrać kursy europejskich bukmacherów.";
     }
     if (errors.length) marketsNote = [marketsNote, ...errors].filter(Boolean).join(" · ");
+  } else if (event.state === "in") {
+    markets = liveMarkets(event);
+    const why = liveBlock(event);
+    if (why || !markets.length) marketsNote = `${why ?? "Brak kursów na żywo"}.${/zamknięte/.test(why ?? "") ? "" : " Gdy kursy wrócą, pokażą się tutaj same."}`;
   } else {
-    marketsNote = event.state === "in" ? "Mecz trwa – zakłady przyjmowane są tylko przed rozpoczęciem." : "Mecz zakończony.";
+    marketsNote = "Mecz zakończony.";
   }
   return { event, detail, markets, marketsNote, updatedAt: new Date().toISOString() };
 }

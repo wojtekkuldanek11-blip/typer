@@ -1,4 +1,5 @@
 import "server-only";
+import { liveBlock } from "./live-bets";
 import { LEAGUE_BY_ID, roundName } from "./leagues";
 import type { CardEvent, CommentaryItem, GoalEvent, MainOdds, MatchDetail, MatchEvent, PastGame, PitchEvent, PitchKind, PlayerLine, StandingGroup, StandingRow, Team } from "./types";
 import { americanToDecimal, dayKeyFromIso, daysBetween } from "./util";
@@ -137,6 +138,7 @@ export function parseLiveOdds(comp: Json): MainOdds | null {
   // Przy wyraźnym prowadzeniu bukmacher zdejmuje kurs na faworyta, a zostawia dwa pozostałe.
   // Jeśli są to kursy „prawie niemożliwe” (razem poniżej 25%), szansa faworyta to po prostu reszta.
   const rest = (a: number | null, b: number | null) => (a && b && 1 / a + 1 / b < 0.25 ? 1 / (1 - 1 / a - 1 / b) : null);
+  const implied = !home || !away || !draw;
   home ??= rest(draw, away);
   away ??= rest(draw, home);
   draw ??= rest(home, away);
@@ -146,6 +148,7 @@ export function parseLiveOdds(comp: Json): MainOdds | null {
   return {
     source: `${o.provider?.displayName ?? o.provider?.name ?? "Bukmacher"} (ESPN)`, home, draw, away,
     total: Number.isFinite(line) && line > 0 && over && under ? { line, over, under } : null,
+    ...(implied ? { implied: true } : {}),
   };
 }
 
@@ -182,7 +185,7 @@ export function normalizeEvent(e: Json, league: string, day?: string): MatchEven
     }));
   const name: string = type.name ?? "";
   const state = VOID_STATUS.test(name) ? "void" : (type.state as MatchEvent["state"]) ?? "pre";
-  return {
+  const ev: MatchEvent = {
     id: String(e.id),
     league,
     leagueName: LEAGUE_BY_ID[league]?.name ?? league,
@@ -203,6 +206,8 @@ export function normalizeEvent(e: Json, league: string, day?: string): MatchEven
     ...(state === "in" ? { liveOdds: parseLiveOdds(comp) } : {}),
     venue: comp.venue?.fullName,
   };
+  if (state === "in") ev.liveClosed = liveBlock(ev);
+  return ev;
 }
 
 /* ---------------- Listy meczów ---------------- */

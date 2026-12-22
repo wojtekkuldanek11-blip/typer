@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/providers";
 import { usePoll } from "@/lib/hooks";
 import { Empty, ErrorBox, Freshness, LeagueBadge, LivePill, PageHeader, Skeleton, TeamLogo, teamColor } from "@/components/ui";
-import { matchHref } from "@/components/match-row";
+import { LiveOdds, matchHref } from "@/components/match-row";
 import type { MatchEvent } from "@/lib/types";
 
 type Res = { events: MatchEvent[]; errors: string[]; updatedAt: string };
@@ -61,7 +61,7 @@ function LiveCard({ e }: { e: MatchEvent }) {
   const goal = useGoalFlash(e);
   const hc = teamColor(e.home.color), ac = teamColor(e.away.color);
   return (
-    <Link href={matchHref(e)} className={`group relative block overflow-hidden rounded-xl border bg-panel/90 p-4 pl-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lift ${isLive ? "border-live/25 hover:border-live/50" : "border-line hover:border-mute/40"}`}>
+    <div className={`group relative overflow-hidden rounded-xl border bg-panel/90 p-4 pl-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lift ${isLive ? "border-live/25 hover:border-live/50" : "border-line hover:border-mute/40"}`}>
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: `linear-gradient(${hc} 50%, ${ac} 50%)` }} aria-hidden />
       <span className="pointer-events-none absolute -left-10 top-1/2 h-32 w-32 -translate-y-1/2 rounded-full opacity-20 blur-3xl transition-opacity duration-300 group-hover:opacity-40" style={{ background: hc }} aria-hidden />
       <span className="pointer-events-none absolute -right-10 top-1/2 h-32 w-32 -translate-y-1/2 rounded-full opacity-20 blur-3xl transition-opacity duration-300 group-hover:opacity-40" style={{ background: ac }} aria-hidden />
@@ -72,6 +72,7 @@ function LiveCard({ e }: { e: MatchEvent }) {
           </span>
         </span>
       ) : null}
+      <Link href={matchHref(e)} className="relative block">
       <div className="mb-3 flex items-center justify-between gap-2">
         <LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} size="sm" />
         {isLive ? <LivePill>{e.clock || e.statusDetail}</LivePill> : <span className="text-xs font-bold text-mute">Koniec</span>}
@@ -104,6 +105,8 @@ function LiveCard({ e }: { e: MatchEvent }) {
             ))}
         </ul>
       ) : null}
-    </Link>
+      </Link>
+      {isLive ? <div className="relative mt-3 grid grid-cols-3 gap-1.5"><LiveOdds e={e} total /></div> : null}
+    </div>
   );
 }

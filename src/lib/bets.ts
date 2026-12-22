@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { findOutcome } from "./markets";
+import { LIVE_DELAY_MS, liveBlock, liveState } from "./live-bets";
 import { matchBundle } from "./service";
 import type { UserSettings } from "./settings";
 import { supabaseAdmin } from "./supabase/admin";
@@ -36,7 +37,7 @@ export type PlaceBetResult =
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 export type PriceResult =
-  | { ok: true; rows: (Selection & { book_odds: number })[]; total: number; plain: number; groups: { event_id: string; factor: number; note: string | null }[]; changed: Changed[] }
+  | { ok: true; rows: (Selection & { book_odds: number })[]; total: number; plain: number; groups: { event_id: string; factor: number; note: string | null }[]; changed: Changed[]; /** trwające mecze: stan w chwili wyceny */ live: Map<string, string> }
   | { ok: false; status: number; error: string; changed?: Changed[] };
 type Changed = { event_id: string; market_key: string; pick: string; odds: number | null };
 type SlipInput = Pick<z.infer<typeof PlaceBetSchema>, "selections" | "acceptChanges">;
@@ -50,6 +51,7 @@ export async function priceSlip(input: SlipInput, settings: UserSettings, fresh 
   const changed: Changed[] = [];
   const rows: (Selection & { book_odds: number })[] = [];
   const marketsByEvent = new Map<string, Market[]>();
+  const live = new Map<string, string>();
 
   // Kursy sprawdzamy na świeżych danych – nie ufamy temu, co przysłała przeglądarka.
   const uniq = [...new Map(input.selections.map((s) => [s.event_id, s])).values()];
@@ -60,8 +62,15 @@ export async function priceSlip(input: SlipInput, settings: UserSettings, fresh 
     if (!b) return { ok: false, status: 404, error: `Nie znaleziono meczu ${s.event_id}.` };
     const e = b.event;
     marketsByEvent.set(e.id, b.markets);
-    if (e.state !== "pre" || Date.parse(e.date) <= now) {
-      return { ok: false, status: 409, error: `${e.home.name} – ${e.away.name}: mecz już się rozpoczął, typ jest zamknięty.` };
+    const name = `${e.home.name} – ${e.away.name}`;
+    if (e.state === "in") {
+      const why = liveBlock(e);
+      if (why) return { ok: false, status: 409, error: `${name}: ${why.charAt(0).toLowerCase()}${why.slice(1)}.${/zamknięte/.test(why) ? "" : " Spróbuj za chwilę."}` };
+      // model kreatora liczy mecz od 0:0, więc w trakcie gry nie łączymy typów z jednego spotkania
+      if (input.selections.filter((x) => x.event_id === e.id).length > 1) return { ok: false, status: 400, error: `${name}: na żywo można wziąć jeden typ z meczu.` };
+      live.set(e.id, liveState(e));
+    } else if (e.state !== "pre" || Date.parse(e.date) <= now) {
+      return { ok: false, status: 409, error: e.state === "pre" ? `${name}: mecz właśnie się zaczyna. Zakłady na żywo otworzą się za chwilę.` : `${name}: mecz się skończył, typ jest zamknięty.` };
     }
     const hit = findOutcome(b.markets, s.market_key, s.pick);
     if (!hit) {
@@ -77,7 +86,7 @@ export async function priceSlip(input: SlipInput, settings: UserSettings, fresh 
       event_id: e.id, league: e.league, league_name: e.leagueName, home: e.home.name, away: e.away.name,
       home_logo: e.home.logo, away_logo: e.away.logo, kickoff: e.date,
       market: hit.market.code, market_key: hit.market.key, market_label: hit.market.label,
-      pick: hit.outcome.pick, pick_label: hit.outcome.label, line: hit.outcome.line ?? null,
+      pick: hit.outcome.pick, pick_label: live.has(e.id) ? `${hit.outcome.label} (przy ${e.home.score}:${e.away.score}, ${/HALFTIME/.test(e.statusName) ? "przerwa" : e.clock})` : hit.outcome.label, line: hit.outcome.line ?? null,
       player_id: hit.outcome.playerId ?? null, player_name: hit.outcome.playerName ?? null, stat: hit.outcome.stat ?? null,
       odds: current, book_odds: current, source: hit.market.source,
     });
@@ -108,12 +117,24 @@ export async function priceSlip(input: SlipInput, settings: UserSettings, fresh 
   }
   const plain = round2(rows.reduce((a, r) => a * r.book_odds, 1));
   const total = round2(rows.reduce((a, r) => a * r.odds, 1));
-  return { ok: true, rows, total, plain, groups, changed };
+  return { ok: true, rows, total, plain, groups, changed, live };
 }
 
 export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSchema>, settings: UserSettings): Promise<PlaceBetResult> {
-  const priced = await priceSlip(input, settings, true);
+  let priced = await priceSlip(input, settings, true);
   if (!priced.ok) return priced;
+  if (priced.live.size) {
+    // Mecz trwa: jak u bukmachera odczekaj chwilę i sprawdź wszystko od nowa. Liczy się kurs, który widział gracz.
+    if (priced.changed.length) return { ok: false, status: 409, error: "Kursy się zmieniły. Sprawdź nowe kursy i potwierdź ponownie.", changed: priced.changed };
+    const before = priced.live;
+    await new Promise((r) => setTimeout(r, LIVE_DELAY_MS));
+    const again = await priceSlip({ selections: input.selections, acceptChanges: false }, settings, true);
+    if (!again.ok) return again;
+    for (const [id, state] of again.live) {
+      if (before.get(id) !== state) return { ok: false, status: 409, error: "W meczu właśnie coś się wydarzyło. Sprawdź wynik i kursy, potem spróbuj ponownie." };
+    }
+    priced = again;
+  }
   if (input.quotedTotal !== undefined && Math.abs(priced.total - input.quotedTotal) > 0.011 && !input.acceptChanges) {
     return { ok: false, status: 409, error: `Kurs łączny zmienił się na ${priced.total.toFixed(2)}. Potwierdź ponownie.`, changed: [] };
   }

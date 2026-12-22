@@ -12,6 +12,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
   const stake = Number(String(slip.stake).replace(",", ".")) || 0;
   const tax = taxBreakdown(stake, total || 0, settings);
   const tooMuch = balance !== null && stake > balance;
+  const live = slip.items.some((i) => Date.parse(i.kickoff) <= Date.now());
   const sameGame = new Set(slip.items.map((i) => i.event_id)).size < slip.items.length;
 
   return (
@@ -47,7 +48,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{i.pick_label}</div>
                     <div className="truncate text-xs text-mute">{i.market_label}</div>
-                    <div className="mt-0.5 truncate text-xs text-mute">{i.home} – {i.away} · {dayLabel(i.kickoff)} {fmtTime(i.kickoff)}</div>
+                    <div className="mt-0.5 truncate text-xs text-mute">{Date.parse(i.kickoff) <= Date.now() ? <><span className="font-semibold text-live">Na żywo</span> {i.home} – {i.away}</> : <>{i.home} – {i.away} · {dayLabel(i.kickoff)} {fmtTime(i.kickoff)}</>}</div>
                   </div>
                   <div className="flex flex-none items-center gap-1">
                     {i.changed === "up" ? <ArrowUp size={14} className="text-win" /> : i.changed === "down" ? <ArrowDown size={14} className="text-loss" /> : null}
@@ -95,7 +96,7 @@ export function BetSlip({ onClose }: { onClose?: () => void }) {
             {tooMuch ? <div className="text-xs text-loss">Stawka większa niż saldo ({fmtMoney(balance ?? 0)}).</div> : null}
             {slip.pendingChanges ? <div className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">Kursy się zmieniły. Sprawdź nowe wartości i potwierdź jeszcze raz.</div> : null}
             <button className="btn-primary w-full" disabled={slip.placing || !stake || tooMuch || !total || slip.quoting} onClick={slip.place}>
-              {slip.placing ? "Sprawdzam kursy…" : slip.pendingChanges ? "Akceptuję nowe kursy – postaw" : `Postaw ${fmtMoney(stake)}`}
+              {slip.placing ? (live ? "Mecz trwa, sprawdzam kilka sekund…" : "Sprawdzam kursy…") : slip.pendingChanges ? "Akceptuję nowe kursy – postaw" : `Postaw ${fmtMoney(stake)}`}
             </button>
             <p className="text-[11px] leading-snug text-mute">Kursy są sprawdzane u źródła w chwili postawienia. Wirtualne monety, bez prawdziwych pieniędzy.</p>
           </div>

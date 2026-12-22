@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
 import type { MatchEvent } from "@/lib/types";
 import { fmtOdds, fmtTime } from "@/lib/format";
 import { LeagueBadge, LivePill, TeamLogo } from "./ui";
@@ -103,7 +103,7 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
         <TeamLine t={e.away} score={showScore ? e.away.score : undefined} winner={done && as > hs} dim={done && as < hs} />
       </Link>
       <div className="col-span-2 grid grid-cols-3 gap-1.5 sm:col-span-1">
-        {pre || o?.home ? (
+        {e.state === "in" && e.liveClosed !== undefined ? <LiveOdds e={e} /> : pre || o?.home ? (
           <>
             <OddsButton label="1" odds={o?.home} disabled={!pre} item={pre && o?.home ? slipItem(e, "1X2", "Wynik meczu (90 min)", "1", e.home.name, o.home, src) : null} />
             <OddsButton label="X" odds={o?.draw} disabled={!pre} item={pre && o?.draw ? slipItem(e, "1X2", "Wynik meczu (90 min)", "X", "Remis", o.draw, src) : null} />
@@ -113,6 +113,22 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
       </div>
       <Link href={matchHref(e)} className="hidden justify-center text-mute transition-all duration-200 hover:text-accent group-hover/row:translate-x-0.5 group-hover/row:text-ink sm:flex" aria-label="Szczegóły meczu"><ChevronRight size={18} /></Link>
     </div>
+  );
+}
+
+/** Kursy w trakcie meczu albo powód, dla którego zakłady są chwilowo zamknięte. */
+export function LiveOdds({ e, total }: { e: MatchEvent; total?: boolean }) {
+  const o = e.liveOdds;
+  if (e.liveClosed || !o) return <span className="col-span-3 flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-panel2/60 px-2 text-center text-xs font-semibold text-mute"><Lock size={12} aria-hidden />{e.liveClosed ?? "Brak kursów na żywo"}</span>;
+  const res = (pick: string, name: string, odds: number | null) => <OddsButton label={pick} odds={odds} item={odds && odds > 1.005 ? slipItem(e, "1X2", "Wynik meczu (90 min), na żywo", pick, name, odds, o.source) : null} />;
+  const t = total && o.total && o.total.line > (e.home.score ?? 0) + (e.away.score ?? 0) ? o.total : null;
+  const line = t ? String(t.line).replace(".", ",") : "";
+  const ou = (pick: string, name: string, odds: number) => <OddsButton wide label={name} odds={odds} item={odds > 1.005 ? slipItem(e, `OU:${t!.line}`, `Liczba goli ${line}, na żywo`, pick, name, odds, o.source) : null} />;
+  return (
+    <>
+      {res("1", e.home.name, o.home)}{res("X", "Remis", o.draw)}{res("2", e.away.name, o.away)}
+      {t ? <div className="col-span-3 grid grid-cols-2 gap-1.5">{ou("O", `Powyżej ${line}`, t.over)}{ou("U", `Poniżej ${line}`, t.under)}</div> : null}
+    </>
   );
 }
 

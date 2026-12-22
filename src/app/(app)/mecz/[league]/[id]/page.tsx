@@ -30,7 +30,7 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
   if (!b) return <ErrorBox>Nie udało się wczytać meczu: {poll.error}</ErrorBox>;
   const e = b.event;
   const main: Tab = e.state === "pre" ? "bets" : "live";
-  const tab: Tab = !picked || picked === "bets" || picked === "live" ? main : picked;
+  const tab: Tab = !picked || (picked === "bets" && e.state !== "in") || (picked === "live" && e.state === "pre") ? main : picked;
 
   return (
     <>
@@ -92,7 +92,7 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
 
       <div className="mb-4">
         <Tabs value={tab} onChange={setTab} items={[
-          ...(e.state === "pre" ? [{ id: "bets" as const, label: `Zakłady${b.markets.length ? ` (${b.markets.length})` : ""}` }] : [{ id: "live" as const, label: "Relacja" }]),
+          ...(e.state === "pre" ? [{ id: "bets" as const, label: `Zakłady${b.markets.length ? ` (${b.markets.length})` : ""}` }] : [{ id: "live" as const, label: "Relacja" }, ...(e.state === "in" ? [{ id: "bets" as const, label: "Zakłady na żywo" }] : [])]),
           { id: "stats", label: "Statystyki" },
           { id: "lineups", label: "Składy" },
           { id: "h2h", label: "H2H" },
@@ -161,6 +161,7 @@ function Markets({ b }: { b: Bundle }) {
   if (!b.markets.length) return <Empty>{b.marketsNote ?? "Brak zakładów dla tego meczu."}</Empty>;
   return (
     <div className="space-y-3">
+      {e.state === "in" ? <p className="text-sm text-mute">Na żywo możesz wziąć jeden typ z tego meczu. Przed przyjęciem kuponu odczekujemy kilka sekund i sprawdzamy, czy nic się nie zmieniło. Liczy się wynik po 90 minutach.</p> : null}
       {b.marketsNote ? <ErrorBox>{b.marketsNote}</ErrorBox> : null}
       <div className="flex flex-wrap gap-2">
         {groups.map((g) => <button key={g} className={`chip ${group === g ? "chip-on" : ""}`} onClick={() => setGroup(g)}>{g}</button>)}

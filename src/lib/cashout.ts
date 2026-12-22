@@ -28,6 +28,12 @@ export function clockMinute(clock: string): number {
   return m ? Number(m[1]) + Number(m[2] ?? 0) : 0;
 }
 
+/** Czy zdarzenie było przed chwilą. Doliczony czas 1. połowy (45'+3') nie „wchodzi” w 2. połowę. */
+export function justHappened(clock: string, at: string, within = 2): boolean {
+  if (/^45'?\s*\+/.test(at) && !/^45/.test(clock)) return clockMinute(clock) < 45 + within;
+  return clockMinute(clock) - clockMinute(at) < within;
+}
+
 /** Oczekiwana liczba goli do końca meczu, zgodna z kursami live przy obecnym wyniku. null = kursy nie pasują do wyniku (nieaktualne). */
 export function fitRemaining(h0: number, a0: number, o: MainOdds): { lh: number; la: number } | null {
   if (!o.home || !o.draw || !o.away) return null;
@@ -86,9 +92,7 @@ export type LiveValue = { ok: true; value: number } | { ok: false; reason: strin
 export function liveValue(e: MatchEvent, legs: CashLeg[]): LiveValue {
   const no = (reason: string): LiveValue => ({ ok: false, reason });
   if (/OVERTIME|EXTRA|SHOOTOUT|PENALT/.test(e.statusName) || /^(9[1-9]|1\d\d)/.test(e.clock)) return no("Wykup działa tylko w regulaminowym czasie gry.");
-  const minute = clockMinute(e.clock);
-  const lastGoal = Math.max(0, ...e.goals.map((g) => clockMinute(g.minute)));
-  if (e.goals.length && minute - lastGoal < 2 && !/HALFTIME/.test(e.statusName)) return no("Chwilowo zawieszone po golu.");
+  if (!/HALFTIME/.test(e.statusName) && e.goals.some((g) => justHappened(e.clock, g.minute))) return no("Chwilowo zawieszone po golu.");
   if (e.home.score === null || e.away.score === null) return no("Brak aktualnego wyniku.");
   const scoreLegs: CashLeg[] = [];
   let sure = 1;
