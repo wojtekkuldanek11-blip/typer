@@ -35,10 +35,15 @@ export function ago(iso: string | null) {
   return fmtDateTime(iso);
 }
 
+/** 1 kupon, 2 kupony, 5 kuponów */
+export const plural = (n: number, one: string, few: string, many: string) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
+export const fmtPct = (v: number, d = 1) => `${(v * 100).toFixed(d).replace(".", ",").replace("-", "−")}%`;
+
 export const STATUS_PL: Record<string, string> = {
   pending: "Oczekujący",
   won: "Wygrany",
   lost: "Przegrany",
   void: "Zwrot",
   cancelled: "Anulowany",
+  cashed: "Wykupiony",
 };

@@ -14,6 +14,13 @@ export async function isMember(groupId: string, userId: string) {
   return !!data;
 }
 
+/** Czy dwie osoby są razem w jakiejś grupie. */
+export async function shareGroup(a: string, b: string) {
+  const { data } = await db().from("group_members").select("group_id, user_id").in("user_id", [a, b]);
+  const mine = new Set((data ?? []).filter((r: any) => r.user_id === a).map((r: any) => r.group_id));
+  return (data ?? []).some((r: any) => r.user_id === b && mine.has(r.group_id));
+}
+
 export async function myGroups(userId: string): Promise<GroupListItem[]> {
   const { data: mine, error } = await db().from("group_members").select("group_id").eq("user_id", userId);
   if (error) throw new Error(error.message);

@@ -67,7 +67,7 @@ export function StatusBadge({ status }: { status: string }) {
   const cls =
     status === "won" ? "bg-win/15 text-win" :
     status === "lost" ? "bg-loss/15 text-loss" :
-    status === "void" ? "bg-warn/15 text-warn" :
+    status === "void" || status === "cashed" ? "bg-warn/15 text-warn" :
     status === "cancelled" ? "bg-mute/15 text-mute" :
     "bg-panel2 text-ink";
   return <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${cls}`}>{STATUS_PL[status] ?? status}</span>;
@@ -147,8 +147,8 @@ export function Empty({ children, action }: { children: ReactNode; action?: Reac
         <rect x="6" y="24" width="12" height="20" stroke="#252c35" strokeWidth="2" />
         <rect x="102" y="24" width="12" height="20" stroke="#252c35" strokeWidth="2" />
         <g className="origin-center animate-[drift_6s_ease-in-out_infinite]">
-          <circle cx="82" cy="30" r="7" fill="#1c2229" stroke="#2bd283" strokeWidth="1.6" />
-          <path d="M82 26.2l2.8 2-1 3.2h-3.6l-1-3.2z" fill="#2bd283" />
+          <circle cx="82" cy="30" r="7" fill="#1c2229" stroke="#76e11f" strokeWidth="1.6" />
+          <path d="M82 26.2l2.8 2-1 3.2h-3.6l-1-3.2z" fill="#76e11f" />
         </g>
       </svg>
       {children}
@@ -206,7 +206,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
       ))}
       {bar ? (
         <span
-          className="pointer-events-none absolute bottom-0 h-[2px] rounded-full bg-accent shadow-[0_0_12px_#2bd283] transition-[left,width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
+          className="pointer-events-none absolute bottom-0 h-[2px] rounded-full bg-accent shadow-[0_0_12px_#76e11f] transition-[left,width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
           style={{ left: bar.left, width: bar.width }}
           aria-hidden
         />

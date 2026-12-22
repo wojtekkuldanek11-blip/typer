@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useBets, useTx } from "@/lib/useData";
-import { balanceSeries, groupProfit, profitByDay, profitOf, selectionAccuracy, summarize } from "@/lib/analytics";
+import { balanceSeries, groupProfit, MARKET_GROUP, profitByDay, profitByOdds, profitCalendar, profitOf, splitProfit, streaks, summarize } from "@/lib/analytics";
+import { ProfitCalendar, SplitTable, StreakCard } from "@/components/stats-ui";
 import { BalanceChart, ProfitBars, ProfitList } from "@/components/charts";
 import { Empty, Kpi, PageHeader, Skeleton, Tabs } from "@/components/ui";
-import { fmtDateTime, fmtMoney, fmtOdds, fmtSigned } from "@/lib/format";
+import { fmtPct, fmtDateTime, fmtMoney, fmtOdds, fmtSigned } from "@/lib/format";
 
 type Period = "7" | "30" | "90" | "365" | "all";
 
@@ -19,9 +20,12 @@ export default function StatsPage() {
   const s = summarize(inPeriod);
   const series = useMemo(() => balanceSeries((tx ?? []).filter((t) => Date.parse(t.created_at) >= from)), [tx, from]);
   const daily = useMemo(() => profitByDay(bets ?? [], days), [bets, days]);
-  const byLeague = useMemo(() => groupProfit(inPeriod, (b) => b.bet_selections.map((x) => x.league_name)), [inPeriod]);
+  const byLeague = useMemo(() => splitProfit(inPeriod, (x) => x.league_name), [inPeriod]);
+  const byMarket = useMemo(() => splitProfit(inPeriod, (x) => MARKET_GROUP[x.market] ?? x.market_label), [inPeriod]);
+  const byOdds = useMemo(() => profitByOdds(inPeriod), [inPeriod]);
+  const calendar = useMemo(() => profitCalendar(bets ?? [], 26), [bets]);
+  const streak = useMemo(() => streaks(bets ?? []), [bets]);
   const byKind = useMemo(() => groupProfit(inPeriod, (b) => [b.kind === "acca" ? "Kupony AKO" : "Pojedyncze"]), [inPeriod]);
-  const accuracy = useMemo(() => selectionAccuracy(inPeriod), [inPeriod]);
   const bestTips = useMemo(
     () => inPeriod.flatMap((b) => b.bet_selections.filter((x) => x.status === "won").map((x) => ({ ...x, placed: b.placed_at }))).sort((a, b) => b.odds - a.odds).slice(0, 8),
     [inPeriod],
@@ -39,8 +43,8 @@ export default function StatsPage() {
       />
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <Kpi label="Zysk / strata" value={fmtSigned(s.profit)} tone={s.profit > 0 ? "pos" : s.profit < 0 ? "neg" : null} />
-        <Kpi label="ROI" value={`${(s.roi * 100).toFixed(1)}%`} hint="zysk / postawione" />
-        <Kpi label="Skuteczność kuponów" value={`${(s.winRate * 100).toFixed(0)}%`} hint={`${s.won} W · ${s.lost} P`} />
+        <Kpi label="ROI" value={fmtPct(s.roi)} hint="zysk do postawionych" />
+        <Kpi label="Skuteczność" value={`${(s.winRate * 100).toFixed(0)}%`} hint={`${s.won} z ${s.won + s.lost}`} />
         <Kpi label="Postawione" value={fmtMoney(s.staked)} hint={`${s.won + s.lost + s.void} rozliczonych`} />
         <Kpi label="Średni kurs" value={fmtOdds(s.avgOdds)} />
       </section>
@@ -50,23 +54,19 @@ export default function StatsPage() {
         <div className="card card-pad"><h2 className="mb-3 font-semibold">Zysk dzienny</h2><ProfitBars data={daily} /></div>
       </section>
 
-      <section className="mt-4 grid gap-4 xl:grid-cols-3">
-        <div className="card card-pad"><h2 className="mb-3 font-semibold">Zysk wg ligi</h2><ProfitList rows={byLeague} /></div>
-        <div className="card card-pad"><h2 className="mb-3 font-semibold">Pojedyncze vs AKO</h2><ProfitList rows={byKind} /></div>
-        <div className="card card-pad">
-          <h2 className="mb-3 font-semibold">Skuteczność wg rodzaju typu</h2>
-          {accuracy.length ? (
-            <ul className="space-y-2.5">
-              {accuracy.map((a) => (
-                <li key={a.key}>
-                  <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate">{a.key}</span><span className="num font-semibold">{Math.round(a.rate * 100)}%</span></div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-panel2"><div className="h-full rounded-full bg-accent" style={{ width: `${a.rate * 100}%` }} /></div>
-                  <div className="mt-0.5 text-[11px] text-mute">{a.won} trafione / {a.won + a.lost}</div>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="py-6 text-center text-sm text-mute">Brak rozliczonych typów.</p>}
-        </div>
+      <section className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <StreakCard s={streak} />
+        <BestWorst rows={byMarket} />
+      </section>
+
+      <ProfitCalendar weeks={calendar} />
+
+      <section className="mt-4 space-y-4">
+        <SplitTable title="Rodzaje zakładów" rows={byMarket} label="typy" />
+        <SplitTable title="Ligi" rows={byLeague} label="typy" />
+        <SplitTable title="Kurs kuponu" rows={byOdds} label="kupony" />
+        <p className="text-xs text-mute">Na kuponach z kilkoma typami stawka i zysk dzielą się po równo między typy, więc suma zgadza się z łącznym zyskiem.</p>
+        <div className="card card-pad"><h2 className="section-title mb-3">Pojedyncze i AKO</h2><ProfitList rows={byKind} /></div>
       </section>
 
       <section className="mt-4 grid gap-4 xl:grid-cols-2">
@@ -99,4 +99,18 @@ export default function StatsPage() {
       </section>
     </>
   );
+}
+
+/** Najlepszy i najgorszy rodzaj zakładu; potrzeba co najmniej 3 typów, żeby coś z tego wynikało. */
+function BestWorst({ rows }: { rows: ReturnType<typeof splitProfit> }) {
+  const ok = rows.filter((r) => r.count >= 3);
+  const best = ok[0] && ok[0].profit > 0 ? ok[0] : null, worst = ok.length && ok[ok.length - 1].profit < 0 ? ok[ok.length - 1] : null;
+  const Box = ({ title, r, tone }: { title: string; r: typeof best; tone: "win" | "loss" }) => (
+    <div className={`min-w-0 flex-1 rounded-xl p-4 ${tone === "win" ? "bg-win/[0.08]" : "bg-loss/[0.08]"}`}>
+      <div className="text-xs font-semibold text-mute">{title}</div>
+      {r ? <><div className="mt-1.5 truncate text-lg font-extrabold">{r.key}</div><div className={`num mt-1 text-2xl font-semibold leading-none ${tone === "win" ? "text-win" : "text-loss"}`}>{fmtSigned(r.profit)}</div><div className="mt-1.5 text-xs text-mute">{r.won} z {r.won + r.lost} trafionych</div></> :
+        <p className="mt-2 text-sm text-mute">{!ok.length ? "Potrzeba co najmniej 3 rozliczonych typów jednego rodzaju." : tone === "win" ? "Na razie żaden nie jest na plusie." : "Żaden nie jest na minusie. Oby tak dalej."}</p>}
+    </div>
+  );
+  return <div className="card flex flex-col gap-3 p-4 sm:flex-row"><Box title="Najlepszy rynek" r={best} tone="win" /><Box title="Najgorszy rynek" r={worst} tone="loss" /></div>;
 }

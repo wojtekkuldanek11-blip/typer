@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { requireUser } from "@/lib/api";
 import { settlePending } from "@/lib/settle";
+import { notifyTick } from "@/lib/notify";
 
 const last = new Map<string, number>();
 
@@ -11,6 +12,7 @@ export async function POST() {
   const prev = last.get(auth.user.id) ?? 0;
   if (Date.now() - prev < 30_000) return NextResponse.json({ skipped: true });
   last.set(auth.user.id, Date.now());
+  after(() => notifyTick().catch(() => null));
   const report = await settlePending({ userId: auth.user.id });
   return NextResponse.json(report);
 }

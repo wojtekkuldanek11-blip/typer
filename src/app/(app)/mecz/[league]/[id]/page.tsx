@@ -6,16 +6,18 @@ import { usePoll } from "@/lib/hooks";
 import { useApp } from "@/components/providers";
 import { OddsButton, slipItem } from "@/components/match-row";
 import { Empty, ErrorBox, Freshness, LeagueBadge, LivePill, Skeleton, Tabs, TeamLogo, teamColor } from "@/components/ui";
+import { H2H, LiveView } from "@/components/match-live";
+import { teamHref } from "@/components/football";
 import { dayLabel, fmtTime } from "@/lib/format";
 import type { Market, MatchDetail, MatchEvent } from "@/lib/types";
 
 type Bundle = { event: MatchEvent; detail: MatchDetail | null; markets: Market[]; marketsNote: string | null; updatedAt: string };
-type Tab = "bets" | "timeline" | "stats" | "lineups";
+type Tab = "bets" | "live" | "stats" | "lineups" | "h2h";
 
 export default function MatchPage({ params }: { params: Promise<{ league: string; id: string }> }) {
   const { league, id } = use(params);
   const { settings } = useApp();
-  const [tab, setTab] = useState<Tab>("bets");
+  const [picked, setTab] = useState<Tab | null>(null);
   const [interval, setIntervalMs] = useState(60_000);
   const poll = usePoll<Bundle>(`/api/match/${league}/${id}`, interval);
   const b = poll.data;
@@ -27,6 +29,8 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
   if (poll.loading && !b) return <Skeleton rows={6} />;
   if (!b) return <ErrorBox>Nie udało się wczytać meczu: {poll.error}</ErrorBox>;
   const e = b.event;
+  const main: Tab = e.state === "pre" ? "bets" : "live";
+  const tab: Tab = !picked || picked === "bets" || picked === "live" ? main : picked;
 
   return (
     <>
@@ -48,11 +52,11 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
         <div className="absolute inset-y-0 right-0 w-1.5" style={{ background: teamColor(e.away.color) }} aria-hidden />
         <div className="relative px-5 py-5 sm:px-8 sm:py-7">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-mute">
-            <LeagueBadge league={e.league} logo={e.leagueLogo} />
+            <Link href={`/liga/${e.league}`} className="hover:opacity-80"><LeagueBadge league={e.league} logo={e.leagueLogo} /></Link>
             <span>{e.venue}</span>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
-            <TeamBlock name={e.home.name} logo={e.home.logo} form={e.home.form} />
+            <TeamBlock href={teamHref(e.league, e.home.id)} name={e.home.name} logo={e.home.logo} form={e.home.form} />
             <div className="text-center">
               {e.state === "pre" ? (
                 <>
@@ -72,7 +76,7 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
                 </>
               )}
             </div>
-            <TeamBlock name={e.away.name} logo={e.away.logo} form={e.away.form} />
+            <TeamBlock href={teamHref(e.league, e.away.id)} name={e.away.name} logo={e.away.logo} form={e.away.form} />
           </div>
           {e.goals.length ? (
             <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-white/5 pt-4 text-xs text-mute">
@@ -88,15 +92,16 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
 
       <div className="mb-4">
         <Tabs value={tab} onChange={setTab} items={[
-          { id: "bets", label: `Zakłady${b.markets.length ? ` (${b.markets.length})` : ""}` },
-          { id: "timeline", label: "Przebieg" },
+          ...(e.state === "pre" ? [{ id: "bets" as const, label: `Zakłady${b.markets.length ? ` (${b.markets.length})` : ""}` }] : [{ id: "live" as const, label: "Relacja" }]),
           { id: "stats", label: "Statystyki" },
           { id: "lineups", label: "Składy" },
+          { id: "h2h", label: "H2H" },
         ]} />
       </div>
 
       {tab === "bets" ? <Markets b={b} /> : null}
-      {tab === "timeline" ? <Timeline b={b} /> : null}
+      {tab === "live" ? <LiveView e={e} d={b.detail} /> : null}
+      {tab === "h2h" ? <H2H e={e} d={b.detail} /> : null}
       {tab === "stats" ? <Stats b={b} /> : null}
       {tab === "lineups" ? <Lineups b={b} /> : null}
     </>
@@ -127,11 +132,11 @@ function Countdown({ iso }: { iso: string }) {
   );
 }
 
-function TeamBlock({ name, logo, form }: { name: string; logo: string | null; form?: string }) {
+function TeamBlock({ href, name, logo, form }: { href: string; name: string; logo: string | null; form?: string }) {
   return (
-    <div className="group flex min-w-0 animate-rise flex-col items-center gap-2.5 text-center">
+    <Link href={href} className="group flex min-w-0 animate-rise flex-col items-center gap-2.5 text-center">
       <TeamLogo src={logo} size={64} className="drop-shadow-[0_4px_16px_rgba(0,0,0,.5)] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110" />
-      <div className="w-full text-sm font-extrabold leading-tight sm:text-lg">{name}</div>
+      <div className="w-full text-sm font-extrabold leading-tight group-hover:text-accent sm:text-lg">{name}</div>
       {form ? (
         <div className="flex gap-1">
           {form.split("").slice(-5).map((r, i) => (
@@ -141,7 +146,7 @@ function TeamBlock({ name, logo, form }: { name: string; logo: string | null; fo
           ))}
         </div>
       ) : null}
-    </div>
+    </Link>
   );
 }
 
@@ -197,37 +202,6 @@ function Markets({ b }: { b: Bundle }) {
   );
 }
 
-const TL_ICON: Record<string, string> = { goal: "⚽", "yellow-card": "🟨", "red-card": "🟥", substitution: "⇄" };
-const TL_LABEL: Record<string, string> = {
-  goal: "Gol", "yellow-card": "Żółta kartka", "red-card": "Czerwona kartka", substitution: "Zmiana",
-  kickoff: "Początek meczu", halftime: "Koniec 1. połowy", "start-2nd-half": "Początek 2. połowy",
-  "end-regular-time": "Koniec regulaminowego czasu", "end-of-game": "Koniec meczu", "full-time": "Koniec meczu",
-  "penalty---saved": "Karny obroniony", "penalty---missed": "Karny niewykorzystany", "own-goal": "Gol samobójczy",
-};
-
-function Timeline({ b }: { b: Bundle }) {
-  const items = b.detail?.timeline ?? [];
-  if (!items.length) return <Empty>{b.event.state === "pre" ? "Przebieg pojawi się po rozpoczęciu meczu." : "Brak danych o przebiegu."}</Empty>;
-  const e = b.event;
-  return (
-    <ol className="card divide-y divide-line">
-      {[...items].reverse().map((t, i) => {
-        const away = t.teamId === e.away.id;
-        const neutral = !t.teamId;
-        return (
-          <li key={i} className={`flex items-start gap-3 px-4 py-3 ${away ? "flex-row-reverse text-right" : ""} ${neutral ? "justify-center bg-panel2/40 text-center" : ""}`}>
-            <span className="num w-12 flex-none pt-0.5 text-xs text-mute">{t.minute}</span>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold">{TL_ICON[t.type] ? `${TL_ICON[t.type]} ` : ""}{TL_LABEL[t.type] ?? t.type}{t.player ? ` · ${t.player}` : ""}</div>
-              {t.text && !neutral ? <div className="mt-0.5 text-xs text-mute">{t.text}</div> : null}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 function Stats({ b }: { b: Bundle }) {
   const st = b.detail?.teamStats ?? [];
   if (!st.length) return <Empty>Statystyki pojawią się w trakcie meczu.</Empty>;
@@ -244,8 +218,8 @@ function Stats({ b }: { b: Bundle }) {
               <span className="num font-semibold">{s.away}</span>
             </div>
             <div className="flex h-1.5 gap-1">
-              <div className="flex flex-1 justify-end overflow-hidden rounded-full bg-panel2"><div className="h-full rounded-full bg-accent" style={{ width: `${(s.homeNum / sum) * 100}%` }} /></div>
-              <div className="flex-1 overflow-hidden rounded-full bg-panel2"><div className="h-full rounded-full bg-mute" style={{ width: `${(s.awayNum / sum) * 100}%` }} /></div>
+              <div className="flex flex-1 justify-end overflow-hidden rounded-full bg-panel2"><div className={`h-full rounded-full transition-[width] duration-700 ${s.homeNum >= s.awayNum ? "bg-accent" : "bg-mute/50"}`} style={{ width: `${(s.homeNum / sum) * 100}%` }} /></div>
+              <div className="flex-1 overflow-hidden rounded-full bg-panel2"><div className={`h-full rounded-full transition-[width] duration-700 ${s.awayNum >= s.homeNum ? "bg-ink" : "bg-mute/50"}`} style={{ width: `${(s.awayNum / sum) * 100}%` }} /></div>
             </div>
           </div>
         );
@@ -285,7 +259,7 @@ function PlayerList({ title, players }: { title: string; players: MatchDetail["l
   if (!players.length) return null;
   return (
     <div>
-      <div className="bg-panel2/50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-mute">{title}</div>
+      <div className="bg-panel2/50 px-4 py-1.5 text-xs font-semibold text-mute">{title}</div>
       <ul className="divide-y divide-line">
         {players.map((p) => (
           <li key={p.id} className="flex items-center gap-2 px-4 py-2 text-sm">

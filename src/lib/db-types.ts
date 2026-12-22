@@ -1,4 +1,4 @@
-export type BetStatus = "pending" | "won" | "lost" | "void" | "cancelled";
+export type BetStatus = "pending" | "won" | "lost" | "void" | "cancelled" | "cashed";
 
 export type SelectionRow = {
   id: string;
@@ -44,7 +44,7 @@ export type BetRow = {
 
 export type TxRow = {
   id: string;
-  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset" | "challenge" | "challenge_win";
+  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset" | "challenge" | "challenge_win" | "cashout";
   amount: number;
   balance_after: number;
   bet_id: string | null;

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { settlePending } from "@/lib/settle";
 import { finishAllExpired } from "@/lib/groups";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { notifyTick } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +13,9 @@ async function handle(req: Request) {
   if (!secret || secret.length < 16 || auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Brak dostępu" }, { status: 401 });
   }
+  // ślad ostatniego uruchomienia – widać go w Ustawieniach
+  await supabaseAdmin().from("app_secrets").upsert({ key: "cron_last", value: { at: new Date().toISOString() } } as never, { onConflict: "key" });
+  await notifyTick().catch(() => null);
   const report = await settlePending();
   const challengesFinished = await finishAllExpired().catch(() => 0);
   return NextResponse.json({ ...report, challengesFinished });

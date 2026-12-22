@@ -1,0 +1,66 @@
+"use client";
+import Link from "next/link";
+import { use, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { StandingsTable } from "@/components/football";
+import { MatchRow } from "@/components/match-row";
+import { Empty, ErrorBox, Flag, Freshness, LeagueMark, Skeleton, Tabs } from "@/components/ui";
+import { dayLabel } from "@/lib/format";
+import { usePoll } from "@/lib/hooks";
+import { LEAGUE_BY_ID } from "@/lib/leagues";
+import type { MatchEvent, StandingGroup } from "@/lib/types";
+
+type Res = { name: string; country: string; logo: string | null; table: StandingGroup[]; fixtures: MatchEvent[]; results: MatchEvent[]; errors: string[] };
+type Tab = "table" | "fixtures" | "results";
+
+export default function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const p = usePoll<Res>(`/api/league/${id}`, 120_000);
+  const [tab, setTab] = useState<Tab>("table");
+  const d = p.data, l = LEAGUE_BY_ID[id];
+  if (!l) return <ErrorBox>Nie ma takiej ligi.</ErrorBox>;
+  return (
+    <>
+      <div className="mb-3 flex items-center justify-between">
+        <Link href="/ligi" className="flex items-center gap-1.5 text-sm text-mute hover:text-ink"><ArrowLeft size={16} /> Ligi</Link>
+        <Freshness updatedAt={p.updatedAt} error={p.error} loading={p.loading} onReload={p.reload} />
+      </div>
+      <header className="card relative mb-5 flex items-center gap-4 overflow-hidden p-5">
+        <span className="pointer-events-none absolute -right-4 -top-10 opacity-[0.08]" aria-hidden><LeagueMark name={l.name} logo={d?.logo} size={190} /></span>
+        <span className="grid h-16 w-16 flex-none place-items-center rounded-2xl bg-panel2"><LeagueMark name={l.name} logo={d?.logo} size={42} /></span>
+        <div className="relative min-w-0">
+          <h1 className="truncate text-[26px] font-extrabold leading-tight tracking-tight sm:text-[32px]">{l.name}</h1>
+          <p className="mt-1 flex items-center gap-2 text-sm text-mute"><Flag code={l.flag} size={12} /> {l.country}</p>
+        </div>
+      </header>
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[{ id: "table", label: "Tabela" }, { id: "fixtures", label: "Terminarz" }, { id: "results", label: "Wyniki" }]} /></div>
+      {p.error && !d ? <ErrorBox>Nie udało się pobrać ligi: {p.error}</ErrorBox> : !d ? <Skeleton rows={8} /> : (
+        <div key={tab} className="animate-rise">
+          {d.errors.length ? <ErrorBox>{d.errors.slice(0, 2).join(". ")}</ErrorBox> : null}
+          {tab === "table" ? (d.table.length ? <div className="space-y-6">{d.table.map((g) => <div key={g.name}>{d.table.length > 1 ? <h2 className="section-title mb-2">{g.name}</h2> : null}<StandingsTable league={id} group={g} /></div>)}</div> : <Empty>ESPN nie podaje teraz tabeli tych rozgrywek.</Empty>) : null}
+          {tab === "fixtures" ? <Days list={d.fixtures} empty="Brak zaplanowanych meczów w najbliższych tygodniach." /> : null}
+          {tab === "results" ? <Days list={d.results} empty="Brak wyników z ostatnich tygodni." /> : null}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Days({ list, empty }: { list: MatchEvent[]; empty: string }) {
+  const days = useMemo(() => {
+    const m = new Map<string, MatchEvent[]>();
+    for (const e of list) { const k = new Date(e.date).toLocaleDateString("sv-SE"); m.set(k, [...(m.get(k) ?? []), e]); }
+    return [...m.values()];
+  }, [list]);
+  if (!days.length) return <Empty>{empty}</Empty>;
+  return (
+    <div className="space-y-4">
+      {days.map((evs) => (
+        <section key={evs[0].id}>
+          <h2 className="mb-2 text-sm font-bold first-letter:uppercase">{dayLabel(evs[0].date)}</h2>
+          <div className="card overflow-hidden">{evs.map((e) => <MatchRow key={e.id} e={e} />)}</div>
+        </section>
+      ))}
+    </div>
+  );
+}

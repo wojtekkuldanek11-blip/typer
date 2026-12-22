@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { requireUser, jsonError } from "@/lib/api";
+import { notifyFriendsBet } from "@/lib/notify";
 import { PlaceBetSchema, placeBet } from "@/lib/bets";
 
 export async function POST(req: Request) {
@@ -10,6 +11,7 @@ export async function POST(req: Request) {
   try {
     const res = await placeBet(auth.user.id, parsed.data, auth.settings);
     if (!res.ok) return jsonError(res.status, res.error, { changed: res.changed });
+    after(() => notifyFriendsBet(auth.user.id, res.betId).catch(() => null));
     return NextResponse.json({ betId: res.betId });
   } catch (err) {
     return jsonError(502, `Nie udało się sprawdzić kursów: ${(err as Error).message}`);

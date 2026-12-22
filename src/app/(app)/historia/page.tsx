@@ -58,7 +58,7 @@ export default function HistoryPage() {
             {LEAGUES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </div>
-        <div><label className="label" htmlFor="f-team">Drużyna</label><input id="f-team" className="input" placeholder="np. Legia" value={team} onChange={(e) => setTeam(e.target.value)} /></div>
+        <div><label className="label" htmlFor="f-team">Drużyna</label><input id="f-team" className="input" placeholder="np. Arsenal" value={team} onChange={(e) => setTeam(e.target.value)} /></div>
         <div>
           <label className="label" htmlFor="f-status">Status</label>
           <select id="f-status" className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -66,6 +66,7 @@ export default function HistoryPage() {
             <option value="pending">Oczekujące</option>
             <option value="won">Wygrane</option>
             <option value="lost">Przegrane</option>
+            <option value="cashed">Wykupione</option>
             <option value="void">Zwroty</option>
             <option value="cancelled">Anulowane</option>
           </select>

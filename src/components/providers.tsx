@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings, type UserSettings } from "@/lib/set
 import { postJson } from "@/lib/hooks";
 import { fmtMoney } from "@/lib/format";
 import { clash } from "@/lib/slots";
+import { Confetti } from "./confetti";
 
 /* ------------------------- Aplikacja: saldo, ustawienia, toasty ------------------------- */
 
@@ -36,6 +37,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [balance, setBalance] = useState<number | null>(null);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [dataVersion, setVersion] = useState(0);
+  const [party, setParty] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const tid = useRef(0);
 
@@ -84,7 +86,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (total || res.data.graded) {
         await refresh();
         bump();
-        if (b.won) toast(`Wygrane kupony: ${b.won}`, "ok");
+        if (b.won) {
+          toast(`Wygrane kupony: ${b.won}`, "ok");
+          setParty((x) => x + 1);
+        }
         if (b.lost) toast(`Przegrane kupony: ${b.lost}`, "err");
         if (b.void) toast(`Zwroty: ${b.void}`, "info");
       }
@@ -106,6 +111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       <SlipProvider>{children}</SlipProvider>
+      <Confetti run={party} />
       <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 lg:bottom-6" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div

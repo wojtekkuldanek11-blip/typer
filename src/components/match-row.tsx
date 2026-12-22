@@ -49,7 +49,7 @@ export function OddsButton({ label, odds, item, disabled, wide }: { label: strin
       onClick={() => item && slip.toggle(item)}
       title={move ? (move.dir === "up" ? "Kurs wzrósł" : "Kurs spadł") : undefined}
       className={`group relative flex min-h-[44px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 text-left transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
-        on ? "animate-pop bg-accent text-accent-ink shadow-glow" : "bg-panel2 hover:-translate-y-px hover:bg-[#232a33] hover:shadow-[inset_0_0_0_1px_#2bd28366]"
+        on ? "animate-pop bg-accent text-accent-ink shadow-glow" : "bg-panel2 hover:-translate-y-px hover:bg-[#232a33] hover:shadow-[inset_0_0_0_1px_#76e11f66]"
       } ${move && !on ? (move.dir === "up" ? "animate-oddsUp" : "animate-oddsDown") : ""} ${wide ? "" : "sm:flex-col sm:items-center sm:justify-center sm:gap-0"} disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:bg-panel2 disabled:hover:shadow-none`}
     >
       <span className={`min-w-0 truncate text-[11px] font-semibold ${on ? "text-accent-ink/75" : "text-mute group-hover:text-ink/80"}`}>{label}</span>

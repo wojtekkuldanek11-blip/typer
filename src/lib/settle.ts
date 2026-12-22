@@ -1,6 +1,7 @@
 import "server-only";
 import { findEvent, parseDetail, summary } from "./espn";
 import { gradeSelection, type GradeInput } from "./grading";
+import { notifySettled } from "./notify";
 import { supabaseAdmin } from "./supabase/admin";
 import type { MatchDetail } from "./types";
 
@@ -66,10 +67,15 @@ export async function settlePending(opts: { userId?: string } = {}): Promise<Set
     }
   }
 
+  const done: string[] = [];
   for (const [betId, res] of results) {
     const { data: status, error: e2 } = await db.rpc("settle_selections" as never, { p_bet: betId, p_results: res } as never);
     if (e2) report.errors.push(`Kupon ${betId}: ${e2.message}`);
-    else report.bets[String(status)] = (report.bets[String(status)] ?? 0) + 1;
+    else {
+      report.bets[String(status)] = (report.bets[String(status)] ?? 0) + 1;
+      if (status === "won" || status === "lost" || status === "void") done.push(betId);
+    }
   }
+  await notifySettled(done).catch(() => null);
   return report;
 }

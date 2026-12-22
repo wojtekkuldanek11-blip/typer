@@ -37,9 +37,14 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
     }
   }, [url]);
 
+  // nowe dane od zera tylko przy zmianie adresu; sama zmiana częstotliwości nie czyści ekranu
+  const shown = useRef<string | null>(null);
   useEffect(() => {
-    setLoading(true);
-    setData(null);
+    if (shown.current !== url) {
+      shown.current = url;
+      setLoading(true);
+      setData(null);
+    }
     let alive = true;
     const tick = async () => {
       if (!alive) return;
@@ -54,7 +59,7 @@ export function usePoll<T>(url: string | null, intervalMs: number): PollState<T>
       if (timer.current) clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [load, intervalMs]);
+  }, [load, intervalMs, url]);
 
   return { data, error, loading, updatedAt, reload: load };
 }

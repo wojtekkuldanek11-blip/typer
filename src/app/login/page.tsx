@@ -1,4 +1,6 @@
 "use client";
+import { Logo } from "@/components/logo";
+import { TAGLINE } from "@/lib/brand";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -31,22 +33,14 @@ export default function LoginPage() {
 
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden px-4">
-      {/* tło: boisko z góry i dryfujące światła stadionu */}
-      <span className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] animate-drift rounded-full bg-accent/[0.12] blur-3xl" aria-hidden />
-      <span className="pointer-events-none absolute -bottom-48 -right-40 h-[520px] w-[520px] animate-drift rounded-full bg-[#4f8cff]/[0.08] blur-3xl [animation-delay:-9s]" aria-hidden />
-      <svg className="pointer-events-none absolute left-1/2 top-1/2 h-[140vh] w-[140vh] -translate-x-1/2 -translate-y-1/2 opacity-[0.045]" viewBox="0 0 200 300" fill="none" stroke="#fff" strokeWidth="1" aria-hidden>
-        <rect x="10" y="10" width="180" height="280" /><path d="M10 150h180" /><circle cx="100" cy="150" r="26" /><circle cx="100" cy="150" r="1.5" fill="#fff" />
-        <rect x="55" y="10" width="90" height="42" /><rect x="78" y="10" width="44" height="16" /><rect x="55" y="248" width="90" height="42" /><rect x="78" y="274" width="44" height="16" />
-      </svg>
-      <form onSubmit={submit} className="card card-pad relative w-full max-w-sm animate-rise space-y-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]">
+      <div className="pointer-events-none absolute inset-0 bg-[url(/brand/stadion.jpg)] bg-cover bg-top" aria-hidden />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-ground/80" aria-hidden />
+      <div className="relative w-full max-w-sm py-8">
+      <div className="mb-6 flex animate-rise justify-center"><Logo size={190} stacked /></div>
+      <form onSubmit={submit} className="card card-pad relative w-full animate-rise !bg-panel/85 !backdrop-blur-xl space-y-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,.9)]">
         <div>
-          <span className="grid h-10 w-10 animate-pop place-items-center rounded-xl bg-accent text-accent-ink shadow-glow">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14M3 12h3M18 12h3" /><circle cx="12" cy="12" r="2.4" />
-            </svg>
-          </span>
-          <h1 className="mt-4 text-2xl font-extrabold tracking-tight">{mode === "in" ? "Zaloguj się" : "Załóż konto"}</h1>
-          <p className="mt-1 text-sm text-mute">Prawdziwe mecze i kursy, wirtualne monety. Na start dostajesz 10 000.</p>
+          <h1 className="text-xl font-extrabold tracking-tight">{mode === "in" ? "Zaloguj się" : "Załóż konto"}</h1>
+          <p className="mt-1 text-sm text-mute">{TAGLINE} Na start dostajesz 10 000.</p>
         </div>
         <div>
           <label className="label" htmlFor="email">E-mail</label>
@@ -62,6 +56,7 @@ export default function LoginPage() {
           {mode === "in" ? "Pierwszy raz? Załóż konto" : "Masz konto? Zaloguj się"}
         </button>
       </form>
+      </div>
     </main>
   );
 }

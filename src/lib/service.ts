@@ -73,10 +73,10 @@ export type MatchBundle = {
 };
 
 /** Mecz + szczegóły + wszystkie dostępne rynki z prawdziwymi kursami. */
-export async function matchBundle(league: string, id: string, settings: UserSettings, kickoff?: string): Promise<MatchBundle | null> {
+export async function matchBundle(league: string, id: string, settings: UserSettings, kickoff?: string, fresh = false): Promise<MatchBundle | null> {
   const [event, raw] = await Promise.all([
-    findEvent(league, id, kickoff),
-    summary(league, id).catch(() => null),
+    findEvent(league, id, kickoff, fresh),
+    summary(league, id, fresh).catch(() => null),
   ]);
   if (!event) return null;
   const detail = raw ? parseDetail(raw, event) : null;
@@ -88,7 +88,7 @@ export async function matchBundle(league: string, id: string, settings: UserSett
     if (!event.odds?.home) await attachOddsApi([event], settings, errors);
     markets = marketsFromMain(event, event.odds);
     try {
-      const props = await propBets(league, id);
+      const props = await propBets(league, id, fresh);
       if (props.length) {
         const names = await playerNames(league, event, raw);
         markets = markets.concat(marketsFromProps(event, props, names));

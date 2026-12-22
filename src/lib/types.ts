@@ -50,6 +50,8 @@ export type MatchEvent = {
   goals: GoalEvent[];
   cards: CardEvent[];
   odds: MainOdds | null;
+  /** kursy w trakcie meczu (tylko bieżące, bez cofania się do kursów sprzed meczu); null = zawieszone lub brak */
+  liveOdds?: MainOdds | null;
   venue?: string;
 };
 
@@ -124,4 +126,25 @@ export type MatchDetail = {
   lineups: { teamId: string; formation: string | null; players: PlayerLine[] }[];
   hasPlayerStats: boolean;
   corners: { home: number; away: number } | null;
+  /** zdarzenia z prawdziwą pozycją na boisku (ESPN), 0–100; gospodarze atakują w prawo */
+  pitch: PitchEvent[];
+  commentary: CommentaryItem[];
+  h2h: PastGame[];
+  lastGames: { teamId: string; games: PastGame[] }[];
 };
+
+export type PitchKind = "goal" | "on" | "off" | "blocked" | "foul" | "corner" | "offside" | "yellow" | "red";
+export type PitchEvent = { id: string; kind: PitchKind; side: "home" | "away"; minute: string; player: string | null; x: number; y: number; x2: number | null; y2: number | null };
+export type CommentaryItem = { id: string; minute: string; type: string; label: string; side: "home" | "away" | null; player: string | null; second: string | null };
+export type PastGame = {
+  id: string; date: string; competition: string;
+  home: { id: string; name: string; logo: string | null; score: number | null };
+  away: { id: string; name: string; logo: string | null; score: number | null };
+};
+
+export type StandingRow = {
+  rank: number; teamId: string; name: string; short: string; logo: string | null;
+  played: number; won: number; drawn: number; lost: number; gf: number; ga: number; gd: number; points: number;
+  zone: { label: string; color: string } | null;
+};
+export type StandingGroup = { name: string; rows: StandingRow[] };

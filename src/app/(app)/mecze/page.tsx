@@ -5,13 +5,13 @@ import { Search } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { usePoll } from "@/lib/hooks";
 import { LeagueGroup, MatchRow } from "@/components/match-row";
-import { Empty, ErrorBox, Freshness, PageHeader, Skeleton, Tabs } from "@/components/ui";
+import { Empty, ErrorBox, Freshness, PageHeader, Skeleton } from "@/components/ui";
 import { dayLabel } from "@/lib/format";
 import { LEAGUE_BY_ID } from "@/lib/leagues";
 import type { MatchEvent } from "@/lib/types";
 
 type Res = { events: MatchEvent[]; errors: string[]; updatedAt: string };
-type Range = "today" | "tomorrow" | "week" | "results";
+type Range = "day" | "results";
 
 const localDay = (iso: string) => new Date(iso).toLocaleDateString("sv-SE");
 
@@ -23,7 +23,9 @@ function Matches() {
   const { settings } = useApp();
   const sp = useSearchParams();
   const router = useRouter();
-  const [range, setRange] = useState<Range>("today");
+  const [range, setRange] = useState<Range>("day");
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(Date.now() + i * 86400_000)), []);
+  const [day, setDay] = useState(() => localDay(new Date().toISOString()));
   const [league, setLeagueState] = useState(sp.get("liga") ?? "all");
   useEffect(() => setLeagueState(sp.get("liga") ?? "all"), [sp]);
   const setLeague = (l: string) => {
@@ -33,28 +35,24 @@ function Matches() {
   const [q, setQ] = useState("");
   const [withOdds, setWithOdds] = useState(false);
   const view = range === "results" ? "results" : "all";
-  const poll = usePoll<Res>(`/api/events?view=${view}`, range === "today" ? settings.refreshSeconds * 1000 : 120_000);
+  const poll = usePoll<Res>(`/api/events?view=${view}`, range === "day" && day === localDay(new Date().toISOString()) ? settings.refreshSeconds * 1000 : 120_000);
 
   const list = useMemo(() => {
-    const today = localDay(new Date().toISOString());
-    const tomorrow = localDay(new Date(Date.now() + 86400_000).toISOString());
     const needle = q.trim().toLowerCase();
     return (poll.data?.events ?? []).filter((e) => {
-      const d = localDay(e.date);
-      if (range === "today" && d !== today) return false;
-      if (range === "tomorrow" && d !== tomorrow) return false;
-      if (range === "week" && (e.state !== "pre" || d < today)) return false;
+      // mecz trwający po północy zostaje na liście „Dziś”
+      if (range === "day" && localDay(e.date) !== day && !(e.state === "in" && day === localDay(new Date().toISOString()))) return false;
       if (league !== "all" && e.league !== league) return false;
       if (withOdds && !e.odds?.home) return false;
       if (needle && !`${e.home.name} ${e.away.name}`.toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [poll.data, range, league, q, withOdds]);
+  }, [poll.data, range, day, league, q, withOdds]);
 
   const groups = useMemo(() => {
     const m = new Map<string, MatchEvent[]>();
     for (const e of list) {
-      const k = range === "week" || range === "results" ? `${dayLabel(e.date)}|${e.league}` : `|${e.league}`;
+      const k = range === "results" ? `${dayLabel(e.date)}|${e.league}` : `|${e.league}`;
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(e);
     }
@@ -67,7 +65,20 @@ function Matches() {
     <>
       <PageHeader title="Mecze" sub="Prawdziwe spotkania i kursy bukmacherów. Kliknij mecz, aby zobaczyć wszystkie zakłady." right={<Freshness updatedAt={poll.updatedAt} error={poll.error} loading={poll.loading} onReload={poll.reload} />} />
       <div className="mb-4 flex flex-col gap-3">
-        <Tabs value={range} onChange={setRange} items={[{ id: "today", label: "Dziś" }, { id: "tomorrow", label: "Jutro" }, { id: "week", label: "Nadchodzące" }, { id: "results", label: "Zakończone" }]} />
+        <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Dzień">
+          <button role="tab" aria-selected={range === "results"} onClick={() => setRange("results")} className={`day ${range === "results" ? "day-on" : ""}`}><span>Wyniki</span><b className="text-[13px] leading-6">3 dni</b></button>
+          {days.map((d, i) => {
+            const k = localDay(d.toISOString()), on = range === "day" && k === day;
+            const n = (poll.data?.events ?? []).filter((e) => localDay(e.date) === k && (league === "all" || e.league === league)).length;
+            return (
+              <button key={k} role="tab" aria-selected={on} onClick={() => { setRange("day"); setDay(k); }} className={`day ${on ? "day-on" : ""}`}>
+                <span>{i === 0 ? "Dziś" : i === 1 ? "Jutro" : d.toLocaleDateString("pl-PL", { weekday: "short" })}</span>
+                <b className="num text-xl leading-6">{d.getDate()}</b>
+                <i className={`h-1 w-1 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} aria-hidden />
+              </button>
+            );
+          })}
+        </div>
         <label className="relative w-full max-w-md">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
           <input className="input pl-9" placeholder="Szukaj drużyny" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Szukaj drużyny" />
@@ -85,7 +96,7 @@ function Matches() {
       {poll.error && !poll.data ? <ErrorBox>Nie udało się pobrać meczów: {poll.error}</ErrorBox> : null}
 
       {poll.loading && !poll.data ? <Skeleton rows={6} /> : !groups.length ? (
-        <Empty>Brak meczów dla wybranych filtrów. Ligi wybierasz w Ustawieniach.</Empty>
+        <Empty>W tym dniu nie ma meczów z wybranych lig. Kropka pod datą oznacza dzień z meczami.</Empty>
       ) : (
         <div className="space-y-4">
           {groups.map(([k, evs]) => {

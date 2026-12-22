@@ -8,6 +8,7 @@ import { BetCard } from "@/components/bet-card";
 import { Empty, ErrorBox, Freshness, Skeleton, Tabs } from "@/components/ui";
 import { Avatar, Form, Place, Section, timeLeft } from "@/components/group-ui";
 import { fmtDateTime, fmtMoney, fmtSigned } from "@/lib/format";
+import { BRAND } from "@/lib/brand";
 import { postJson, usePoll } from "@/lib/hooks";
 import type { ChallengeView, GroupDetail, Period } from "@/lib/group-types";
 import type { MatchEvent } from "@/lib/types";
@@ -37,9 +38,9 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
   const share = async () => {
     if (!g.data) return;
     const url = `${location.origin}/grupy?kod=${g.data.code}`;
-    const text = `Dołącz do mojej grupy „${g.data.name}” w Mój Typer. Kod: ${g.data.code}`;
+    const text = `Dołącz do mojej grupy „${g.data.name}” w aplikacji ${BRAND}. Kod: ${g.data.code}`;
     try {
-      if (navigator.share) await navigator.share({ title: "Mój Typer", text, url });
+      if (navigator.share) await navigator.share({ title: BRAND, text, url });
       else { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     } catch { /* anulowane */ }
   };

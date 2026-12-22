@@ -42,7 +42,7 @@ type Changed = { event_id: string; market_key: string; pick: string; odds: numbe
 type SlipInput = Pick<z.infer<typeof PlaceBetSchema>, "selections" | "acceptChanges">;
 
 /** Sprawdza typy na świeżych danych i wylicza kurs (z korelacją dla typów z jednego meczu). */
-export async function priceSlip(input: SlipInput, settings: UserSettings): Promise<PriceResult> {
+export async function priceSlip(input: SlipInput, settings: UserSettings, fresh = false): Promise<PriceResult> {
   const slots = input.selections.flatMap((s) => selectionSlots(s.event_id, s.market_key, s.pick));
   if (new Set(slots).size !== slots.length) return { ok: false, status: 400, error: "Na kuponie są typy, których nie można łączyć (wykluczają się albo jeden przesądza drugi)." };
 
@@ -53,7 +53,7 @@ export async function priceSlip(input: SlipInput, settings: UserSettings): Promi
 
   // Kursy sprawdzamy na świeżych danych – nie ufamy temu, co przysłała przeglądarka.
   const uniq = [...new Map(input.selections.map((s) => [s.event_id, s])).values()];
-  const fetched = await Promise.all(uniq.map((s) => matchBundle(s.league, s.event_id, settings)));
+  const fetched = await Promise.all(uniq.map((s) => matchBundle(s.league, s.event_id, settings, undefined, fresh)));
   const byEvent = new Map(uniq.map((s, i) => [s.event_id, fetched[i]]));
   for (const s of input.selections) {
     const b = byEvent.get(s.event_id);
@@ -112,7 +112,7 @@ export async function priceSlip(input: SlipInput, settings: UserSettings): Promi
 }
 
 export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSchema>, settings: UserSettings): Promise<PlaceBetResult> {
-  const priced = await priceSlip(input, settings);
+  const priced = await priceSlip(input, settings, true);
   if (!priced.ok) return priced;
   if (input.quotedTotal !== undefined && Math.abs(priced.total - input.quotedTotal) > 0.011 && !input.acceptChanges) {
     return { ok: false, status: 409, error: `Kurs łączny zmienił się na ${priced.total.toFixed(2)}. Potwierdź ponownie.`, changed: [] };

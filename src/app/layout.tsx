@@ -2,27 +2,34 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { supabaseConfigured } from "@/lib/supabase/env";
+import { BRAND, TAGLINE } from "@/lib/brand";
+import { Splash, SPLASH_SCRIPT } from "@/components/splash";
 import { SwRegister } from "@/components/sw-register";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Mój Typer",
+  metadataBase: new URL(process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
+  // podgląd linku wysłanego np. na WhatsAppie
+  openGraph: { title: BRAND, description: TAGLINE, images: [{ url: "/brand/baner.jpg", width: 1200, height: 675 }], locale: "pl_PL", type: "website" },
+  title: { default: BRAND, template: `%s | ${BRAND}` },
   description: "Prywatna aplikacja do wirtualnego typowania meczów na prawdziwych danych.",
-  appleWebApp: { capable: true, title: "Typer", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: BRAND, statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { themeColor: "#0e1114", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pl">
+    <html lang="pl" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
+        {["shield.png", "arrow.png", "word.png", "stadion.jpg"].map((f) => <link key={f} rel="preload" as="image" href={`/brand/${f}`} />)}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className="font-sans">{supabaseConfigured() ? children : <SetupNotice />}<SwRegister /></body>
+      <body className="font-sans"><Splash />{supabaseConfigured() ? children : <SetupNotice />}<SwRegister /></body>
     </html>
   );
 }

@@ -1,36 +1,36 @@
 "use client";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fmtMoney, fmtMoney0 } from "@/lib/format";
+import { fmtMoney, fmtMoney0, fmtSigned, plural } from "@/lib/format";
 
 const GRID = "#1f252c";
 const AXIS = { fill: "#8a919b", fontSize: 11 };
 const tip = {
-  contentStyle: { background: "rgba(21,26,31,.92)", border: "1px solid #2bd28333", borderRadius: 10, fontSize: 12, boxShadow: "0 12px 30px -10px rgba(0,0,0,.8)", backdropFilter: "blur(6px)" },
+  contentStyle: { background: "rgba(21,26,31,.92)", border: "1px solid #76e11f33", borderRadius: 10, fontSize: 12, boxShadow: "0 12px 30px -10px rgba(0,0,0,.8)", backdropFilter: "blur(6px)" },
   labelStyle: { color: "#8b96a3" },
   itemStyle: { color: "#edf1f5", fontWeight: 700 },
 };
 
-export function BalanceChart({ data, height = 240 }: { data: { t: number; saldo: number }[]; height?: number }) {
+export function BalanceChart({ data, height = 240, mini }: { data: { t: number; saldo: number }[]; height?: number; mini?: boolean }) {
   if (data.length < 2) return <ChartEmpty height={height} text="Wykres salda pojawi się po pierwszych operacjach." />;
   return (
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="g-saldo" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2bd283" stopOpacity={0.4} />
-            <stop offset="100%" stopColor="#2bd283" stopOpacity={0} />
+            <stop offset="0%" stopColor="#76e11f" stopOpacity={0.4} />
+            <stop offset="100%" stopColor="#76e11f" stopOpacity={0} />
           </linearGradient>
           <filter id="g-glow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
         </defs>
-        <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 6" />
-        <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tick={AXIS} tickLine={false} axisLine={false}
+        {mini ? null : <CartesianGrid stroke={GRID} vertical={false} strokeDasharray="3 6" />}
+        <XAxis hide={mini} dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tick={AXIS} tickLine={false} axisLine={false}
           tickFormatter={(t) => new Date(t).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit" })} minTickGap={40} />
-        <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmtMoney0(v)} domain={["auto", "auto"]} />
-        <Tooltip {...tip} cursor={{ stroke: "#2bd283", strokeOpacity: 0.35, strokeDasharray: "4 4" }} labelFormatter={(t) => new Date(Number(t)).toLocaleString("pl-PL")} formatter={(v) => [fmtMoney(Number(v)), "Saldo"]} />
-        <Area type="monotone" dataKey="saldo" stroke="#2bd283" strokeWidth={2.5} fill="url(#g-saldo)" filter="url(#g-glow)" animationDuration={1100} animationEasing="ease-out"
-          activeDot={{ r: 5, fill: "#2bd283", stroke: "#0e1114", strokeWidth: 3 }} />
+        <YAxis hide={mini} tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmtMoney0(v)} domain={["auto", "auto"]} />
+        <Tooltip {...tip} cursor={{ stroke: "#76e11f", strokeOpacity: 0.35, strokeDasharray: "4 4" }} labelFormatter={(t) => new Date(Number(t)).toLocaleString("pl-PL")} formatter={(v) => [fmtMoney(Number(v)), "Saldo"]} />
+        <Area type="monotone" dataKey="saldo" stroke="#76e11f" strokeWidth={2.5} fill="url(#g-saldo)" filter="url(#g-glow)" animationDuration={1100} animationEasing="ease-out"
+          activeDot={{ r: 5, fill: "#76e11f", stroke: "#0e1114", strokeWidth: 3 }} />
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -46,7 +46,7 @@ export function ProfitBars({ data, height = 220 }: { data: { day: string; zysk: 
         <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmtMoney0(v)} />
         <Tooltip {...tip} cursor={{ fill: "#ffffff08" }} formatter={(v) => [fmtMoney(Number(v)), "Zysk / strata"]} />
         <Bar dataKey="zysk" radius={[5, 5, 0, 0]} animationDuration={800} animationEasing="ease-out">
-          {data.map((d) => <Cell key={d.day} fill={d.zysk >= 0 ? "#2bd283" : "#ff5c62"} />)}
+          {data.map((d) => <Cell key={d.day} fill={d.zysk >= 0 ? "#76e11f" : "#ff5c62"} />)}
         </Bar>
       </BarChart>
     </ResponsiveContainer>
@@ -55,7 +55,7 @@ export function ProfitBars({ data, height = 220 }: { data: { day: string; zysk: 
 
 export function OutcomeDonut({ won, lost, voided, pending }: { won: number; lost: number; voided: number; pending: number }) {
   const data = [
-    { name: "Wygrane", value: won, color: "#2bd283" },
+    { name: "Wygrane", value: won, color: "#76e11f" },
     { name: "Przegrane", value: lost, color: "#ff5c62" },
     { name: "Zwroty", value: voided, color: "#f5b83d" },
     { name: "Oczekujące", value: pending, color: "#3a434e" },
@@ -96,12 +96,12 @@ export function ProfitList({ rows }: { rows: { key: string; count: number; won: 
         <li key={r.key}>
           <div className="mb-1 flex justify-between gap-2 text-sm">
             <span className="truncate">{r.key}</span>
-            <span className={`num font-semibold ${r.profit >= 0 ? "text-win" : "text-loss"}`}>{r.profit >= 0 ? "+" : ""}{fmtMoney(r.profit)}</span>
+            <span className={`num font-semibold ${r.profit >= 0 ? "text-win" : "text-loss"}`}>{fmtSigned(r.profit)}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-panel2">
             <div className={`h-full rounded-full ${r.profit >= 0 ? "bg-win" : "bg-loss"}`} style={{ width: `${(Math.abs(r.profit) / max) * 100}%` }} />
           </div>
-          <div className="mt-0.5 text-[11px] text-mute">{r.count} kuponów · {r.won} W / {r.lost} P</div>
+          <div className="mt-0.5 text-[11px] text-mute">{r.count} {plural(r.count, "kupon", "kupony", "kuponów")}, {r.won} wygr. i {r.lost} przegr.</div>
         </li>
       ))}
     </ul>

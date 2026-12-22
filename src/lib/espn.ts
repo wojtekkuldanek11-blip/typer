@@ -1,6 +1,6 @@
 import "server-only";
 import { LEAGUE_BY_ID } from "./leagues";
-import type { CardEvent, GoalEvent, MainOdds, MatchDetail, MatchEvent, PlayerLine, Team } from "./types";
+import type { CardEvent, CommentaryItem, GoalEvent, MainOdds, MatchDetail, MatchEvent, PastGame, PitchEvent, PitchKind, PlayerLine, StandingGroup, StandingRow, Team } from "./types";
 import { americanToDecimal, dayKeyFromIso, daysBetween } from "./util";
 import { regulationScore } from "./grading";
 
@@ -16,8 +16,9 @@ export class SourceError extends Error {
   }
 }
 
+/** revalidate = 0: bez pamięci podręcznej (gdy od świeżości zależą monety: stawianie, wykup, gole). */
 async function getJson(url: string, revalidate: number): Promise<Json> {
-  const res = await fetch(url, { next: { revalidate }, headers: { accept: "application/json" } });
+  const res = await fetch(url, { ...(revalidate > 0 ? { next: { revalidate } } : { cache: "no-store" as const }), headers: { accept: "application/json" } });
   if (!res.ok) throw new SourceError("ESPN", `HTTP ${res.status} dla ${url.replace(/\?.*/, "")}`);
   return res.json();
 }
@@ -104,6 +105,26 @@ function team(c: Json): Team {
   };
 }
 
+/** Kursy live: wyłącznie pola „current”. Gdy bukmacher zawiesi rynek („OFF”), zwracamy null. */
+export function parseLiveOdds(comp: Json): MainOdds | null {
+  const o = (comp?.odds ?? []).find((x: Json) => x?.provider) ?? comp?.odds?.[0];
+  const cur = (n: Json) => americanToDecimal(n?.current?.odds);
+  let home = cur(o?.moneyline?.home), away = cur(o?.moneyline?.away), draw = cur(o?.moneyline?.draw);
+  // Przy wyraźnym prowadzeniu bukmacher zdejmuje kurs na faworyta, a zostawia dwa pozostałe.
+  // Jeśli są to kursy „prawie niemożliwe” (razem poniżej 25%), szansa faworyta to po prostu reszta.
+  const rest = (a: number | null, b: number | null) => (a && b && 1 / a + 1 / b < 0.25 ? 1 / (1 - 1 / a - 1 / b) : null);
+  home ??= rest(draw, away);
+  away ??= rest(draw, home);
+  draw ??= rest(home, away);
+  if (!home || !away || !draw) return null;
+  const line = parseFloat(String(o.total?.over?.current?.line ?? "").replace(/^[ou]/, ""));
+  const over = cur(o.total?.over), under = cur(o.total?.under);
+  return {
+    source: `${o.provider?.displayName ?? o.provider?.name ?? "Bukmacher"} (ESPN)`, home, draw, away,
+    total: Number.isFinite(line) && line > 0 && over && under ? { line, over, under } : null,
+  };
+}
+
 const VOID_STATUS = /POSTPONED|CANCELED|CANCELLED|ABANDONED|FORFEIT/;
 
 export function normalizeEvent(e: Json, league: string, day?: string): MatchEvent {
@@ -154,6 +175,7 @@ export function normalizeEvent(e: Json, league: string, day?: string): MatchEven
     goals,
     cards,
     odds: parseMainOdds(comp),
+    ...(state === "in" ? { liveOdds: parseLiveOdds(comp) } : {}),
     venue: comp.venue?.fullName,
   };
 }
@@ -201,19 +223,19 @@ export async function eventsForDays(leagues: string[], days: string[], today: st
 }
 
 /** Jeden mecz z tablicy wyników (szuka w dniu meczu i sąsiednich). */
-export async function findEvent(league: string, id: string, kickoffIso?: string): Promise<MatchEvent | null> {
+export async function findEvent(league: string, id: string, kickoffIso?: string, fresh = false): Promise<MatchEvent | null> {
   const days: string[] = [];
   if (kickoffIso) {
     const t = Date.parse(kickoffIso);
     for (const off of [0, -1, 1]) days.push(dayKeyFromIso(new Date(t + off * 86400_000).toISOString()));
   } else {
-    const s = await summary(league, id).catch(() => null);
+    const s = await summary(league, id, fresh).catch(() => null);
     const date = s?.header?.competitions?.[0]?.date;
-    if (date) return findEvent(league, id, date);
+    if (date) return findEvent(league, id, date, fresh);
     return null;
   }
   for (const d of [...new Set(days)]) {
-    const list = await scoreboardDay(league, d, 15).catch(() => []);
+    const list = await scoreboardDay(league, d, fresh ? 0 : 15).catch(() => []);
     const hit = list.find((e) => e.id === id);
     if (hit) return hit;
   }
@@ -222,8 +244,8 @@ export async function findEvent(league: string, id: string, kickoffIso?: string)
 
 /* ---------------- Szczegóły meczu ---------------- */
 
-export async function summary(league: string, id: string): Promise<Json> {
-  return getJson(`${SITE}/${league}/summary?event=${id}`, 15);
+export async function summary(league: string, id: string, fresh = false): Promise<Json> {
+  return getJson(`${SITE}/${league}/summary?event=${id}`, fresh ? 0 : 15);
 }
 
 const TEAM_STATS: [string, string][] = [
@@ -323,7 +345,177 @@ export function parseDetail(raw: Json, event: MatchEvent): MatchDetail {
 
   const ch = statOf(sHome, "wonCorners"), ca = statOf(sAway, "wonCorners");
   const corners = ch !== undefined && ca !== undefined && Number.isFinite(Number(ch)) && Number.isFinite(Number(ca)) ? { home: Number(ch), away: Number(ca) } : null;
-  return { event, halftime, regulation, timeline, teamStats, lineups, hasPlayerStats, corners };
+  return { event, halftime, regulation, timeline, teamStats, lineups, hasPlayerStats, corners, ...parsePlays(raw, event), ...parseHistory(raw) };
+}
+
+/* ---------------- Boisko, relacja, historia spotkań ---------------- */
+
+const PLAY_PL: Record<string, string> = {
+  kickoff: "Początek meczu", halftime: "Przerwa", "start-2nd-half": "Początek 2. połowy", "end-regular-time": "Koniec regulaminowego czasu",
+  "full-time": "Koniec meczu", "end-of-game": "Koniec meczu",
+  foul: "Faul", "corner-awarded": "Rzut rożny", offside: "Spalony", handball: "Zagranie ręką",
+  "shot-on-target": "Strzał obroniony", "shot-off-target": "Strzał niecelny", "shot-blocked": "Strzał zablokowany",
+  "shot-hit-woodwork": "Strzał w słupek lub poprzeczkę", "yellow-card": "Żółta kartka", "red-card": "Czerwona kartka",
+  substitution: "Zmiana", "start-delay": "Przerwa w grze", "end-delay": "Wznowienie gry",
+  "own-goal": "Gol samobójczy", "penalty---saved": "Rzut karny obroniony", "penalty---missed": "Rzut karny niewykorzystany",
+};
+
+function playLabel(t: string): string | null {
+  if (PLAY_PL[t]) return PLAY_PL[t];
+  if (t.includes("penalty---scored")) return "Gol z rzutu karnego";
+  if (t === "goal---header") return "Gol głową";
+  if (t === "goal---free-kick") return "Gol z rzutu wolnego";
+  if (t.startsWith("goal")) return "Gol";
+  if (t.startsWith("var")) return "Analiza VAR";
+  if (t.includes("red")) return "Czerwona kartka";
+  if (t.includes("yellow")) return "Żółta kartka";
+  if (t.includes("woodwork") || t.includes("post") || t.includes("bar")) return "Strzał w słupek lub poprzeczkę";
+  return null;
+}
+
+function pitchKind(t: string): PitchKind | null {
+  if (t === "own-goal") return null; // układ współrzędnych przy samobójach nie jest jednoznaczny
+  if (t.startsWith("goal") || t.includes("penalty---scored")) return "goal";
+  if (t === "shot-on-target" || t === "penalty---saved") return "on";
+  if (t === "shot-off-target" || t === "penalty---missed" || t.includes("woodwork")) return "off";
+  if (t === "shot-blocked") return "blocked";
+  if (t === "foul" || t === "handball") return "foul";
+  if (t === "corner-awarded") return "corner";
+  if (t === "offside") return "offside";
+  if (t.includes("red")) return "red";
+  if (t.includes("yellow")) return "yellow";
+  return null;
+}
+
+/** Relacja i zdarzenia na boisku. ESPN podaje pozycję z perspektywy drużyny (0 = własna bramka, 100 = bramka rywala). */
+export function parsePlays(raw: Json, event: MatchEvent): { pitch: PitchEvent[]; commentary: CommentaryItem[] } {
+  const sideOf = (t: Json): "home" | "away" | null => {
+    if (!t) return null;
+    if (t.id) return String(t.id) === event.home.id ? "home" : String(t.id) === event.away.id ? "away" : null;
+    return t.displayName === event.home.name ? "home" : t.displayName === event.away.name ? "away" : null;
+  };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : null);
+  const pitch = new Map<string, PitchEvent>();
+  const commentary = new Map<string, CommentaryItem>();
+  const plays: Json[] = [...(raw?.commentary ?? []).filter((c: Json) => c?.play).map((c: Json) => ({ ...c.play, text: c.play.text ?? c.text })), ...(raw?.keyEvents ?? [])];
+  for (const p of plays) {
+    const type = String(p.type?.type ?? "").toLowerCase();
+    const id = String(p.id ?? `${type}-${p.clock?.value}-${commentary.size}`);
+    const side = sideOf(p.team);
+    const names = (p.participants ?? []).map((x: Json) => x.athlete?.displayName).filter(Boolean) as string[];
+    const minute = p.clock?.displayValue ?? "";
+    // kto wszedł, a kto zszedł, oraz asysta – z opisu ESPN, bo kolejność zawodników w danych bywa różna
+    const text = String(p.text ?? "");
+    const sub = type === "substitution" ? text.match(/\.\s*(.+?) replaces (.+?)(?: because .*)?\.?$/) : null;
+    const assist = type.startsWith("goal") ? text.match(/Assisted by (.+?)(?: with| following|\.)/) : null;
+    const player = sub?.[1] ?? names[0] ?? null;
+    const second = sub?.[2] ?? assist?.[1] ?? null;
+    const label = playLabel(type);
+    if (label && !commentary.has(id)) commentary.set(id, { id, minute, type, label, side, player: sub || type !== "substitution" ? player : names.join(", ") || null, second });
+    const kind = pitchKind(type);
+    const x = num(p.fieldPositionX), y = num(p.fieldPositionY);
+    if (!kind || !side || x === null || y === null || (x === 0 && y === 0) || pitch.has(id)) continue;
+    const x2 = num(p.fieldPosition2X), y2 = num(p.fieldPosition2Y);
+    const has2 = x2 !== null && y2 !== null && !(x2 === 0 && y2 === 0);
+    // y = 0 to prawa strona patrząc w kierunku ataku → u gospodarzy (atak w prawo) dół ekranu
+    const at = (px: number, py: number) => (side === "home" ? { x: px, y: 100 - py } : { x: 100 - px, y: py });
+    const a = at(x, y), b = has2 ? at(x2!, y2!) : null;
+    pitch.set(id, { id, kind, side, minute, player: names[0] ?? null, x: a.x, y: a.y, x2: b?.x ?? null, y2: b?.y ?? null });
+  }
+  const key = (m: string) => { const r = m.match(/^(\d+)'?(?:\+(\d+))?/); return r ? Number(r[1]) + Number(r[2] ?? 0) / 100 : 0; };
+  return {
+    pitch: [...pitch.values()].sort((a, b) => key(a.minute) - key(b.minute)),
+    commentary: [...commentary.values()].sort((a, b) => key(b.minute) - key(a.minute)),
+  };
+}
+
+const teamLogoUrl = (id: string) => (/^\d+$/.test(id) ? `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png` : null);
+const scoreNum = (v: unknown) => { const n = Number(typeof v === "object" && v ? (v as Json).value ?? (v as Json).displayValue : v); return v === undefined || v === null || v === "" || !Number.isFinite(n) ? null : n; };
+
+/** Bezpośrednie mecze i ostatnie mecze obu drużyn (z ESPN). */
+export function parseHistory(raw: Json): { h2h: PastGame[]; lastGames: MatchDetail["lastGames"] } {
+  const h2h = new Map<string, PastGame>();
+  for (const s of raw?.seasonseries ?? []) for (const e of s?.events ?? []) {
+    const c: Json[] = e.competitors ?? e.competitions?.[0]?.competitors ?? [];
+    const h = c.find((x) => x.homeAway === "home"), a = c.find((x) => x.homeAway === "away");
+    if (!h || !a || !(e.statusType?.completed ?? e.status === "post")) continue;
+    const t = (x: Json) => ({ id: String(x.team?.id ?? ""), name: x.team?.displayName ?? x.team?.shortDisplayName ?? "?", logo: x.team?.logo ?? x.team?.logos?.[0]?.href ?? teamLogoUrl(String(x.team?.id ?? "")), score: scoreNum(x.score) });
+    const g: PastGame = { id: String(e.id), date: e.date ?? e.gameDate ?? "", competition: e.competitionName ?? "", home: t(h), away: t(a) };
+    if (g.date && g.home.score !== null && g.away.score !== null) h2h.set(g.id, g);
+  }
+  const lastGames = (raw?.lastFiveGames ?? []).map((l: Json) => {
+    const teamId = String(l.team?.id ?? "");
+    const me = { id: teamId, name: l.team?.displayName ?? "?", logo: l.team?.logo ?? teamLogoUrl(teamId) };
+    const games: PastGame[] = (l.events ?? []).flatMap((e: Json) => {
+      const oppId = String(e.opponent?.id ?? "");
+      const opp = { id: oppId, name: e.opponent?.displayName ?? e.opponent?.abbreviation ?? "?", logo: e.opponentLogo ?? e.opponent?.logo ?? teamLogoUrl(oppId) };
+      const atHome = String(e.homeTeamId) === teamId;
+      const hs = scoreNum(e.homeTeamScore), as = scoreNum(e.awayTeamScore);
+      if (!e.gameDate || hs === null || as === null) return [];
+      return [{ id: String(e.id), date: e.gameDate, competition: e.competitionName ?? e.leagueName ?? "", home: { ...(atHome ? me : opp), score: hs }, away: { ...(atHome ? opp : me), score: as } }];
+    });
+    return { teamId, games: games.sort((x, y) => y.date.localeCompare(x.date)) };
+  });
+  return { h2h: [...h2h.values()].sort((a, b) => b.date.localeCompare(a.date)), lastGames };
+}
+
+/* ---------------- Tabele i terminarze ---------------- */
+
+const ZONE_PL: [RegExp, string][] = [
+  [/round of 16/i, "Awans do 1/8 finału"],
+  [/playoffs? - seeded/i, "Baraże (rozstawieni)"],
+  [/playoffs? - unseeded/i, "Baraże (nierozstawieni)"],
+  [/eliminated/i, "Odpada"],
+  [/champions league.*(qual|play)/i, "Eliminacje Ligi Mistrzów"],
+  [/europa league.*(qual|play)/i, "Eliminacje Ligi Europy"],
+  [/conference.*(qual|play)/i, "Eliminacje Ligi Konferencji"],
+  [/champions league/i, "Liga Mistrzów"],
+  [/conference/i, "Liga Konferencji"],
+  [/europa league/i, "Liga Europy"],
+  [/relegation.*play|play.*relegation/i, "Baraże o utrzymanie"],
+  [/relegat/i, "Spadek"],
+  [/promotion.*play|play.*promotion/i, "Baraże o awans"],
+  [/promot/i, "Awans"],
+];
+
+export function parseStandings(data: Json): StandingGroup[] {
+  const groups: Json[] = data?.children?.length ? data.children : data?.standings ? [data] : [];
+  return groups.map((g) => {
+    const rows: StandingRow[] = (g.standings?.entries ?? []).map((e: Json, i: number) => {
+      const st = (n: string) => Number((e.stats ?? []).find((s: Json) => s.name === n)?.value ?? 0) || 0;
+      const id = String(e.team?.id ?? "");
+      const desc = String(e.note?.description ?? "");
+      const color = `#${String(e.note?.color ?? "").replace(/#/g, "")}`;
+      return {
+        rank: st("rank") || i + 1, teamId: id, name: e.team?.displayName ?? "?", short: e.team?.shortDisplayName ?? e.team?.displayName ?? "?",
+        logo: e.team?.logos?.[0]?.href ?? teamLogoUrl(id),
+        played: st("gamesPlayed"), won: st("wins"), drawn: st("ties"), lost: st("losses"),
+        gf: st("pointsFor"), ga: st("pointsAgainst"), gd: st("pointDifferential"), points: st("points"),
+        zone: desc ? { label: ZONE_PL.find(([re]) => re.test(desc))?.[1] ?? desc, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#8b96a3" } : null,
+      };
+    });
+    return { name: String(g.name ?? ""), rows: rows.sort((a, b) => a.rank - b.rank) };
+  }).filter((g) => g.rows.length);
+}
+
+export async function standings(league: string): Promise<StandingGroup[]> {
+  return parseStandings(await getJson(`https://site.api.espn.com/apis/v2/sports/soccer/${league}/standings`, 300));
+}
+
+/** Mecze drużyny w danej lidze: rozegrane i zaplanowane. */
+export async function teamSchedule(league: string, teamId: string) {
+  const [past, next] = await Promise.all([
+    getJson(`${SITE}/${league}/teams/${teamId}/schedule`, 300),
+    getJson(`${SITE}/${league}/teams/${teamId}/schedule?fixture=true`, 900).catch(() => null),
+  ]);
+  const norm = (d: Json) => (d?.events ?? []).map((e: Json) => normalizeEvent(e, league)) as MatchEvent[];
+  const t = past?.team ?? next?.team ?? {};
+  const now = Date.now();
+  return {
+    team: { id: String(t.id ?? teamId), name: t.displayName ?? "?", logo: t.logo ?? teamLogoUrl(teamId), color: /^[0-9a-f]{6}$/i.test(t.color ?? "") ? (t.color as string) : null, standing: t.standingSummary ?? null },
+    results: norm(past).filter((e) => e.state === "post").sort((a, b) => b.date.localeCompare(a.date)),
+    fixtures: norm(next).filter((e) => e.state === "pre" && Date.parse(e.date) > now - 3600_000).sort((a, b) => a.date.localeCompare(b.date)),
+  };
 }
 
 /* ---------------- Kursy DraftKings na zakłady dodatkowe ---------------- */
@@ -336,14 +528,14 @@ export type PropItem = {
   target: number | null;
 };
 
-export async function propBets(league: string, id: string): Promise<PropItem[]> {
+export async function propBets(league: string, id: string, fresh = false): Promise<PropItem[]> {
   const items: PropItem[] = [];
   let page = 1, pages = 1;
   do {
     const url = `${CORE}/${league}/events/${id}/competitions/${id}/odds/100/propBets?lang=en&region=us&limit=1000&page=${page}`;
     let data: Json;
     try {
-      data = await getJson(url, 120);
+      data = await getJson(url, fresh ? 0 : 120);
     } catch (err) {
       if (page === 1 && err instanceof SourceError && /HTTP 404/.test(err.message)) return [];
       throw err;

@@ -3,15 +3,16 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers";
 import { PageHeader } from "@/components/ui";
+import { PushSettings } from "@/components/push-settings";
 import { LEAGUES } from "@/lib/leagues";
 import { postJson, usePoll } from "@/lib/hooks";
-import { fmtDateTime } from "@/lib/format";
+import { ago, fmtDateTime } from "@/lib/format";
 import type { UserSettings } from "@/lib/settings";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Status = {
   oddsApi: { enabled: boolean; remaining?: number | null; used?: number | null; at?: string; cacheMinutes: number };
-  cron: { configured: boolean };
+  cron: { configured: boolean; lastRun?: string | null };
   serviceRole: boolean;
 };
 
@@ -47,13 +48,14 @@ export default function SettingsPage() {
       <PageHeader title="Ustawienia" right={<button className="btn-primary" onClick={() => saveSettings(s)}>Zapisz zmiany</button>} />
 
       <div className="grid gap-4 xl:grid-cols-2">
+        <PushSettings s={s} setS={setS} />
         <section className="card card-pad">
           <h2 className="font-semibold">Ligi</h2>
           <p className="mb-3 mt-1 text-xs text-mute">Mecze z tych rozgrywek pojawiają się w aplikacji.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {LEAGUES.map((l) => (
               <label key={l.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-line bg-panel2/40 px-3">
-                <input type="checkbox" className="h-4 w-4 accent-[#3ecf8e]" checked={s.leagues.includes(l.id)} onChange={() => toggle("leagues", l.id)} />
+                <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.leagues.includes(l.id)} onChange={() => toggle("leagues", l.id)} />
                 <span className="text-sm">{l.name}</span>
                 <span className="ml-auto text-xs text-mute">{l.country}</span>
               </label>
@@ -64,7 +66,7 @@ export default function SettingsPage() {
         <section className="card card-pad">
           <h2 className="font-semibold">Kursy z The Odds API</h2>
           <p className="mb-3 mt-1 text-xs text-mute">
-            Dla meczów, których nie wycenia DraftKings (np. Ekstraklasa), aplikacja pobiera prawdziwe kursy europejskich bukmacherów z The Odds API.
+            Opcjonalne. Dla meczów, których nie wycenia DraftKings, aplikacja może pobrać prawdziwe kursy europejskich bukmacherów z The Odds API.
             Każde pobranie ligi kosztuje 2 kredyty (darmowy plan: 500/mies.). Kursy są trzymane w pamięci przez {st?.oddsApi.cacheMinutes ?? 360} min.
           </p>
           <div className="mb-3 rounded-lg bg-panel2/60 px-3 py-2.5 text-sm">
@@ -75,7 +77,7 @@ export default function SettingsPage() {
           <div className="grid gap-2 sm:grid-cols-2">
             {LEAGUES.filter((l) => l.oddsApiKey).map((l) => (
               <label key={l.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-line bg-panel2/40 px-3">
-                <input type="checkbox" className="h-4 w-4 accent-[#3ecf8e]" checked={s.oddsApiLeagues.includes(l.id)} onChange={() => toggle("oddsApiLeagues", l.id)} />
+                <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.oddsApiLeagues.includes(l.id)} onChange={() => toggle("oddsApiLeagues", l.id)} />
                 <span className="text-sm">{l.name}</span>
               </label>
             ))}
@@ -98,11 +100,11 @@ export default function SettingsPage() {
             </div>
           </div>
           <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-3">
-            <input type="checkbox" className="h-4 w-4 accent-[#3ecf8e]" checked={s.showDerived} onChange={(e) => setS({ ...s, showDerived: e.target.checked })} />
+            <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.showDerived} onChange={(e) => setS({ ...s, showDerived: e.target.checked })} />
             <span className="text-sm">Pokazuj rynki z kursem wyliczonym (podwójna szansa, dokładny wynik, wynik 2. połowy…) – liczone z prawdziwych kursów bukmachera</span>
           </label>
           <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
-            <input type="checkbox" className="h-4 w-4 accent-[#3ecf8e]" checked={s.onlyWithOdds} onChange={(e) => setS({ ...s, onlyWithOdds: e.target.checked })} />
+            <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.onlyWithOdds} onChange={(e) => setS({ ...s, onlyWithOdds: e.target.checked })} />
             <span className="text-sm">Na liście nadchodzących pokazuj tylko mecze z kursami</span>
           </label>
         </section>
@@ -131,7 +133,7 @@ export default function SettingsPage() {
           <h2 className="mb-3 font-semibold">Rozliczanie i konto</h2>
           <ul className="space-y-2 text-sm">
             <li>Rozliczanie przy otwartej aplikacji: <b className="text-win">co 45 s</b></li>
-            <li>Rozliczanie w tle (cron): {st ? (st.cron.configured ? <b className="text-win">skonfigurowane</b> : <b className="text-warn">brak CRON_SECRET</b>) : "…"}</li>
+            <li>Rozliczanie w tle (cron): {st ? (!st.cron.configured ? <b className="text-warn">brak CRON_SECRET</b> : !st.cron.lastRun ? <b className="text-warn">jeszcze ani razu nie zadziałało</b> : <b className={Date.now() - Date.parse(st.cron.lastRun) < 15 * 60_000 ? "text-win" : "text-warn"}>ostatnio {ago(st.cron.lastRun)}</b>) : "…"}</li>
             <li>Klucz serwera Supabase: {st ? (st.serviceRole ? <b className="text-win">jest</b> : <b className="text-loss">brak SUPABASE_SERVICE_ROLE_KEY</b>) : "…"}</li>
             <li className="text-mute">Zalogowany: {email}</li>
           </ul>

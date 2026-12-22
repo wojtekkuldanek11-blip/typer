@@ -1,6 +1,10 @@
 import { DEFAULT_LEAGUES, LEAGUES, isLeague } from "./leagues";
 
+export type NotifyKind = "goals" | "results" | "friends" | "challenges";
+
 export type UserSettings = {
+  /** które powiadomienia wysyłać na telefon */
+  notify: Record<NotifyKind, boolean>;
   leagues: string[];
   oddsApiLeagues: string[];
   refreshSeconds: number;
@@ -19,6 +23,7 @@ export type UserSettings = {
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
+  notify: { goals: true, results: true, friends: true, challenges: true },
   leagues: DEFAULT_LEAGUES,
   oddsApiLeagues: LEAGUES.filter((l) => l.oddsApiDefault).map((l) => l.id),
   refreshSeconds: 20,
@@ -35,7 +40,10 @@ export function sanitizeSettings(raw: unknown): UserSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<UserSettings>;
   const list = (v: unknown, fb: string[]) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && isLeague(x)) : fb);
   const leagues = list(r.leagues, DEFAULT_SETTINGS.leagues);
+  const n = (r.notify && typeof r.notify === "object" ? r.notify : {}) as Partial<Record<NotifyKind, unknown>>;
+  const on = (k: NotifyKind) => (typeof n[k] === "boolean" ? (n[k] as boolean) : DEFAULT_SETTINGS.notify[k]);
   return {
+    notify: { goals: on("goals"), results: on("results"), friends: on("friends"), challenges: on("challenges") },
     leagues: leagues.length ? leagues : DEFAULT_SETTINGS.leagues,
     oddsApiLeagues: list(r.oddsApiLeagues, DEFAULT_SETTINGS.oddsApiLeagues),
     refreshSeconds: Math.min(300, Math.max(10, Number(r.refreshSeconds) || DEFAULT_SETTINGS.refreshSeconds)),
