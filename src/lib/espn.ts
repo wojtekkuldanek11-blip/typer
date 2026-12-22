@@ -247,6 +247,34 @@ export async function eventsForDays(leagues: string[], days: string[], today: st
   return { events: [...byId.values()].sort((a, b) => a.date.localeCompare(b.date)), errors };
 }
 
+/**
+ * Najbliższa kolejka każdego pucharu, także za kilka tygodni. Kalendarz podaje tylko ramy rundy,
+ * więc sprawdzamy kolejne dni po kilka naraz, aż trafimy na mecze (wyniki szukania są pamiętane 3 godziny).
+ */
+export async function nextCupEvents(leagues: string[], days: string[], load = scoreboardDay, calendar = leagueCalendar): Promise<FetchReport> {
+  const errors: string[] = [];
+  const lists = await Promise.all(
+    leagues.map(async (l) => {
+      try {
+        const cal = await calendar(l);
+        if (!cal) return [];
+        const todo = days.filter((d) => cal.has(d)).slice(0, 30);
+        for (let i = 0; i < todo.length; i += 6) {
+          const batch = todo.slice(i, i + 6);
+          const got = await Promise.all(batch.map((d) => load(l, d, 3 * 3600)));
+          const hit = got.findIndex((evs) => evs.some((e) => e.state === "pre"));
+          // świeże kursy tylko dla znalezionego dnia
+          if (hit >= 0) return (await load(l, batch[hit], 60)).filter((e) => e.state === "pre");
+        }
+      } catch (err) {
+        errors.push(`${LEAGUE_BY_ID[l]?.name ?? l}: ${(err as Error).message}`);
+      }
+      return [];
+    }),
+  );
+  return { events: lists.flat().sort((a, b) => a.date.localeCompare(b.date)), errors };
+}
+
 /** Jeden mecz z tablicy wyników (szuka w dniu meczu i sąsiednich). */
 export async function findEvent(league: string, id: string, kickoffIso?: string, fresh = false): Promise<MatchEvent | null> {
   const days: string[] = [];

@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireUser();
   if ("response" in auth) return auth.response;
   const view = (req.nextUrl.searchParams.get("view") ?? "upcoming") as View;
-  if (!["upcoming", "live", "results", "all"].includes(view)) return jsonError(400, "Zły widok");
+  if (!["upcoming", "live", "results", "all", "cups"].includes(view)) return jsonError(400, "Zły widok");
   const leagues = req.nextUrl.searchParams.get("leagues")?.split(",").filter(Boolean);
   try {
     const data = await listEvents(view, auth.settings, leagues);

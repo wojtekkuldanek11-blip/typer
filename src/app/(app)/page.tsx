@@ -23,12 +23,23 @@ export default function Dashboard() {
   const live = usePoll<EventsRes>("/api/events?view=live", settings.refreshSeconds * 1000);
   const upcoming = usePoll<EventsRes>("/api/events?view=upcoming", 120_000);
 
+  const cups = usePoll<EventsRes>("/api/events?view=cups", 300_000);
+
   const s = useMemo(() => summarize(bets ?? []), [bets]);
   const streak = useMemo(() => streaks(bets ?? []), [bets]);
   const cash = useCashQuotes(bets);
   const series = useMemo(() => balanceSeries(tx ?? []), [tx]);
   const liveMap = useMemo(() => new Map((live.data?.events ?? []).map((e) => [e.id, e])), [live.data]);
   const next = (upcoming.data?.events ?? []).filter((e) => e.odds?.home).slice(0, 9);
+  // najwyżej 3 mecze z jednego pucharu, żeby jedna runda nie zajęła całej listy
+  const cupList = useMemo(() => {
+    const seen = new Map<string, number>();
+    return (cups.data?.events ?? []).filter((e) => {
+      const n = seen.get(e.league) ?? 0;
+      seen.set(e.league, n + 1);
+      return n < 3;
+    }).slice(0, 10);
+  }, [cups.data]);
 
   return (
     <>
@@ -61,6 +72,16 @@ export default function Dashboard() {
           <div className="card stagger overflow-hidden">{live.data.events.slice(0, 6).map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>
         ) : <Empty>Teraz nie trwa żaden mecz z wybranych lig.</Empty>}
       </section>
+
+      {cups.loading || cupList.length ? (
+        <section className="mt-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="section-title">Puchary i superpuchary</h2>
+            <Link href="/ligi" className="group flex items-center gap-1 text-sm font-semibold text-accent">Wszystkie <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></Link>
+          </div>
+          {!cups.data ? <Skeleton rows={3} /> : <div className="card stagger overflow-hidden">{cupList.map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>}
+        </section>
+      ) : null}
 
       <section className="mt-6 grid gap-6 2xl:grid-cols-2">
         <div>

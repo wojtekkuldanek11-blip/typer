@@ -1,6 +1,6 @@
 import "server-only";
 import { LEAGUE_BY_ID } from "./leagues";
-import { eventsForDays, findEvent, parseDetail, playerNames, propBets, summary } from "./espn";
+import { eventsForDays, findEvent, nextCupEvents, parseDetail, playerNames, propBets, summary } from "./espn";
 import { marketsDerived, marketsFromMain, marketsFromProps } from "./markets";
 import { matchOddsApiEvent, oddsApiEnabled, oddsApiLeague, oddsFromOddsApi } from "./oddsapi";
 import type { UserSettings } from "./settings";
@@ -15,11 +15,16 @@ export async function loadSettings(sb: any, userId: string): Promise<UserSetting
   return data ? sanitizeSettings(data.settings) : DEFAULT_SETTINGS;
 }
 
-export type View = "upcoming" | "live" | "results" | "all";
+export type View = "upcoming" | "live" | "results" | "all" | "cups";
 
 export async function listEvents(view: View, settings: UserSettings, leagues?: string[]) {
   const ls = (leagues?.length ? leagues : settings.leagues).filter((l) => LEAGUE_BY_ID[l]);
   const today = dayKeyFromIso(new Date().toISOString());
+  if (view === "cups") {
+    const { events, errors } = await nextCupEvents(ls.filter((l) => LEAGUE_BY_ID[l].cup), dayRange(0, 45));
+    await attachOddsApi(events, settings, errors);
+    return { events, errors, updatedAt: new Date().toISOString() };
+  }
   const days =
     view === "upcoming" ? dayRange(0, 7) :
     view === "live" ? dayRange(-1, 0) :

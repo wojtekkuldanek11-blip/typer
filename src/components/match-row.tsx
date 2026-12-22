@@ -61,11 +61,19 @@ export function OddsButton({ label, odds, item, disabled, wide }: { label: strin
   );
 }
 
-export function StatusCell({ e }: { e: MatchEvent }) {
+/** "Jutro" albo "8.01" – na listach, które mieszają różne dni. */
+function shortDay(iso: string): string | null {
+  const d = new Date(iso), key = (x: Date) => x.toLocaleDateString("sv-SE");
+  if (key(d) === key(new Date())) return "Dziś";
+  if (key(d) === key(new Date(Date.now() + 86400_000))) return "Jutro";
+  return d.toLocaleDateString("pl-PL", { day: "numeric", month: "2-digit" });
+}
+
+export function StatusCell({ e, day }: { e: MatchEvent; day?: boolean }) {
   if (e.state === "in") return <LivePill>{e.clock || e.statusDetail}</LivePill>;
   if (e.state === "post") return <span className="text-xs font-bold text-mute">{/AET/.test(e.statusName) ? "Po dogr." : /PEN/.test(e.statusName) ? "Po karnych" : e.statusDetail === "FT" ? "Koniec" : e.statusDetail || "Koniec"}</span>;
   if (e.state === "void") return <span className="text-xs font-bold text-warn">Przełożony</span>;
-  return <span className="num text-base font-semibold text-ink">{fmtTime(e.date)}</span>;
+  return <span className="text-center"><span className="num block text-base font-semibold text-ink">{fmtTime(e.date)}</span>{day ? <span className="block text-xs text-mute">{shortDay(e.date)}</span> : null}</span>;
 }
 
 function TeamLine({ t, score, winner, dim }: { t: MatchEvent["home"]; score: number | null | undefined; winner: boolean; dim: boolean }) {
@@ -88,7 +96,7 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
   return (
     <div className={`group/row relative grid grid-cols-[58px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-line/70 px-3 py-3 transition-colors duration-200 first:border-t-0 hover:bg-white/[0.025] sm:grid-cols-[64px_minmax(0,1fr)_240px_20px] sm:px-4 ${e.state === "in" ? "bg-live/[0.035]" : ""}`}>
       <span className="pointer-events-none absolute inset-y-2 left-0 w-[2px] origin-center scale-y-0 rounded-r bg-accent transition-transform duration-200 group-hover/row:scale-y-100" aria-hidden />
-      <div className="flex justify-center"><StatusCell e={e} /></div>
+      <div className="flex justify-center"><StatusCell e={e} day={showLeague} /></div>
       <Link href={matchHref(e)} className="min-w-0 space-y-1.5 transition-transform duration-200 group-hover/row:translate-x-0.5">
         {showLeague ? <div className="mb-0.5"><LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} size="sm" /></div> : null}
         <TeamLine t={e.home} score={showScore ? e.home.score : undefined} winner={done && hs > as} dim={done && hs < as} />
