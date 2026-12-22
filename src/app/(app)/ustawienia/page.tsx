@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers";
 import { PageHeader } from "@/components/ui";
 import { PushSettings } from "@/components/push-settings";
-import { LEAGUES } from "@/lib/leagues";
+import { LEAGUES, LEAGUE_GROUPS, leagueGroup } from "@/lib/leagues";
 import { postJson, usePoll } from "@/lib/hooks";
 import { ago, fmtDateTime } from "@/lib/format";
 import type { UserSettings } from "@/lib/settings";
@@ -52,11 +52,11 @@ export default function SettingsPage() {
         <section className="card card-pad">
           <h2 className="font-semibold">Ligi i puchary</h2>
           <p className="mb-3 mt-1 text-xs text-mute">Mecze z tych rozgrywek pojawiają się w aplikacji.</p>
-          {[false, true].map((cup) => (
-          <div key={String(cup)}>
-          {cup ? <h3 className="mb-2 mt-5 text-sm font-semibold">Puchary krajowe</h3> : null}
+          {LEAGUE_GROUPS.map((group) => (
+          <div key={group}>
+          {group !== "Ligi" ? <h3 className="mb-2 mt-5 text-sm font-semibold">{group}</h3> : null}
           <div className="grid gap-2 sm:grid-cols-2">
-            {LEAGUES.filter((l) => !!l.cup === cup).map((l) => (
+            {LEAGUES.filter((l) => leagueGroup(l.id) === group).map((l) => (
               <label key={l.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-line bg-panel2/40 px-3">
                 <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.leagues.includes(l.id)} onChange={() => toggle("leagues", l.id)} />
                 <span className="text-sm">{l.name}</span>

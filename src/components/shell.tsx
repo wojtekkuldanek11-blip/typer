@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Menu, Radio, Settings, Ticket, Trophy, Users, Wallet, X } from "lucide-react";
 import { useApp, useSlip } from "./providers";
-import { LEAGUE_BY_ID } from "@/lib/leagues";
+import { LEAGUE_GROUPS, leagueGroup } from "@/lib/leagues";
 import { BetSlip } from "./betslip";
 import { Logo } from "./logo";
 import { AnimatedNumber, Flag, LeagueMark } from "./ui";
@@ -44,10 +44,10 @@ function LeagueNav() {
   if (!list.length) return null;
   return (
     <div className="mt-6 space-y-5 px-3 pb-4">
-      {[false, true].map((cup) => {
-        const items = list.filter((l) => !!LEAGUE_BY_ID[l.id]?.cup === cup);
-        return items.length ? <div key={String(cup)}>
-      <div className="mb-1.5 px-3 text-xs font-semibold text-mute">{cup ? "Puchary krajowe" : "Twoje ligi"}</div>
+      {LEAGUE_GROUPS.map((group) => {
+        const items = list.filter((l) => leagueGroup(l.id) === group);
+        return items.length ? <div key={group}>
+      <div className="mb-1.5 px-3 text-xs font-semibold text-mute">{group === "Ligi" ? "Twoje ligi" : group}</div>
       <ul className="space-y-0.5">
         {items.map((l) => (
           <li key={l.id}>

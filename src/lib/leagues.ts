@@ -8,6 +8,8 @@ export type League = {
   oddsApiDefault?: boolean;
   /** puchar krajowy: bez tabeli, z rundami i ewentualną dogrywką */
   cup?: boolean;
+  /** superpuchar: jeden mecz albo miniturniej raz w roku */
+  superCup?: boolean;
   /** kod flagi (flagcdn.com) */
   flag: string;
 };
@@ -32,11 +34,18 @@ export const LEAGUES: League[] = [
   { id: "fra.coupe_de_france", flag: "fr", name: "Puchar Francji", country: "Francja", cup: true, oddsApiKey: "soccer_france_coupe_de_france" },
   { id: "ned.cup", flag: "nl", name: "Puchar Holandii", country: "Holandia", cup: true },
   { id: "por.taca.portugal", flag: "pt", name: "Puchar Portugalii", country: "Portugalia", cup: true },
+  { id: "ita.super_cup", flag: "it", name: "Superpuchar Włoch", country: "Włochy", cup: true, superCup: true },
+  { id: "esp.super_cup", flag: "es", name: "Superpuchar Hiszpanii", country: "Hiszpania", cup: true, superCup: true },
+  { id: "eng.charity", flag: "gb-eng", name: "Tarcza Wspólnoty", country: "Anglia", cup: true, superCup: true },
+  { id: "ger.super_cup", flag: "de", name: "Superpuchar Niemiec", country: "Niemcy", cup: true, superCup: true },
+  { id: "fra.super_cup", flag: "fr", name: "Superpuchar Francji", country: "Francja", cup: true, superCup: true },
+  { id: "ned.supercup", flag: "nl", name: "Superpuchar Holandii", country: "Holandia", cup: true, superCup: true },
+  { id: "uefa.super_cup", flag: "eu", name: "Superpuchar Europy", country: "Europa", cup: true, superCup: true },
 ];
 
 export const LEAGUE_BY_ID: Record<string, League> = Object.fromEntries(LEAGUES.map((l) => [l.id, l]));
 
-export const DEFAULT_LEAGUES = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "eng.fa", "eng.league_cup", "esp.copa_del_rey", "ger.dfb_pokal", "ita.coppa_italia", "fra.coupe_de_france"];
+export const DEFAULT_LEAGUES = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "uefa.europa", "eng.fa", "eng.league_cup", "esp.copa_del_rey", "ger.dfb_pokal", "ita.coppa_italia", "fra.coupe_de_france", "ita.super_cup", "esp.super_cup", "eng.charity", "ger.super_cup", "fra.super_cup", "uefa.super_cup"];
 
 export function isLeague(id: string): boolean {
   return id in LEAGUE_BY_ID;
@@ -57,4 +66,11 @@ export function roundName(slug: unknown): string | null {
   const s = String(slug ?? "").toLowerCase();
   for (const [re, name] of ROUNDS) { const m = s.match(re); if (m) return name.replace("$", String(Number(m[2]) / 2)); }
   return null;
+}
+
+export const LEAGUE_GROUPS = ["Ligi", "Puchary krajowe", "Superpuchary"] as const;
+/** Do której grupy na listach należą rozgrywki. */
+export function leagueGroup(id: string): (typeof LEAGUE_GROUPS)[number] {
+  const l = LEAGUE_BY_ID[id];
+  return l?.superCup ? "Superpuchary" : l?.cup ? "Puchary krajowe" : "Ligi";
 }
