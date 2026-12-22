@@ -50,10 +50,13 @@ export default function SettingsPage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <PushSettings s={s} setS={setS} />
         <section className="card card-pad">
-          <h2 className="font-semibold">Ligi</h2>
+          <h2 className="font-semibold">Ligi i puchary</h2>
           <p className="mb-3 mt-1 text-xs text-mute">Mecze z tych rozgrywek pojawiają się w aplikacji.</p>
+          {[false, true].map((cup) => (
+          <div key={String(cup)}>
+          {cup ? <h3 className="mb-2 mt-5 text-sm font-semibold">Puchary krajowe</h3> : null}
           <div className="grid gap-2 sm:grid-cols-2">
-            {LEAGUES.map((l) => (
+            {LEAGUES.filter((l) => !!l.cup === cup).map((l) => (
               <label key={l.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-line bg-panel2/40 px-3">
                 <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.leagues.includes(l.id)} onChange={() => toggle("leagues", l.id)} />
                 <span className="text-sm">{l.name}</span>
@@ -61,6 +64,8 @@ export default function SettingsPage() {
               </label>
             ))}
           </div>
+          </div>
+          ))}
         </section>
 
         <section className="card card-pad">

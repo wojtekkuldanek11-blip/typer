@@ -17,10 +17,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const today = dayKeyFromIso(new Date().toISOString());
   const cal = await leagueCalendar(id).catch(() => null);
   // najbliższe i ostatnie dni meczowe wg kalendarza ligi (przy braku kalendarza: tydzień w obie strony)
-  const next = cal ? dayRange(0, 45).filter((d) => cal.has(d)).slice(0, 10) : dayRange(0, 7);
-  const prev = cal ? dayRange(-45, 0).filter((d) => cal.has(d)).slice(-10) : dayRange(-7, 0);
+  const next = cal ? dayRange(0, 45).filter((d) => cal.has(d)).slice(0, l.cup ? 16 : 10) : dayRange(0, 7);
+  const prev = cal ? dayRange(-45, 0).filter((d) => cal.has(d)).slice(l.cup ? -16 : -10) : dayRange(-7, 0);
   const [table, ev] = await Promise.all([
-    standings(id).catch((e) => { errors.push(`Tabela: ${(e as Error).message}`); return []; }),
+    l.cup ? [] : standings(id).catch((e) => { errors.push(`Tabela: ${(e as Error).message}`); return []; }),
     eventsForDays([id], [...new Set([...prev, ...next])], today),
   ]);
   const fixtures = ev.events.filter((e) => e.state === "pre" || e.state === "in");

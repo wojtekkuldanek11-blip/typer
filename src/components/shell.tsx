@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Menu, Radio, Settings, Ticket, Trophy, Users, Wallet, X } from "lucide-react";
 import { useApp, useSlip } from "./providers";
+import { LEAGUE_BY_ID } from "@/lib/leagues";
 import { BetSlip } from "./betslip";
 import { Logo } from "./logo";
 import { AnimatedNumber, Flag, LeagueMark } from "./ui";
@@ -18,7 +19,7 @@ export const NAV = [
   { href: "/mecze", label: "Mecze", icon: CalendarDays },
   { href: "/live", label: "LIVE", icon: Radio },
   { href: "/kupony", label: "Kupony", icon: Ticket },
-  { href: "/ligi", label: "Ligi i tabele", icon: Trophy },
+  { href: "/ligi", label: "Ligi i puchary", icon: Trophy },
   { href: "/grupy", label: "Grupy", icon: Users },
   { href: "/historia", label: "Historia", icon: History },
   { href: "/statystyki", label: "Statystyki", icon: BarChart3 },
@@ -42,10 +43,13 @@ function LeagueNav() {
   const list = (data ?? []).filter((l) => l.active);
   if (!list.length) return null;
   return (
-    <div className="mt-6 px-3">
-      <div className="mb-1.5 px-3 text-xs font-semibold text-mute">Twoje ligi</div>
+    <div className="mt-6 space-y-5 px-3 pb-4">
+      {[false, true].map((cup) => {
+        const items = list.filter((l) => !!LEAGUE_BY_ID[l.id]?.cup === cup);
+        return items.length ? <div key={String(cup)}>
+      <div className="mb-1.5 px-3 text-xs font-semibold text-mute">{cup ? "Puchary krajowe" : "Twoje ligi"}</div>
       <ul className="space-y-0.5">
-        {list.map((l) => (
+        {items.map((l) => (
           <li key={l.id}>
             <Link href={`/liga/${l.id}`} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all duration-200 hover:translate-x-0.5 ${current === l.id ? "bg-panel2 text-ink" : "text-mute hover:bg-panel hover:text-ink"}`}>
               <LeagueMark name={l.name} logo={l.logo} size={18} />
@@ -55,6 +59,8 @@ function LeagueNav() {
           </li>
         ))}
       </ul>
+        </div> : null;
+      })}
     </div>
   );
 }

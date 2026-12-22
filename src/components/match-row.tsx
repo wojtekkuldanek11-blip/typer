@@ -63,7 +63,7 @@ export function OddsButton({ label, odds, item, disabled, wide }: { label: strin
 
 export function StatusCell({ e }: { e: MatchEvent }) {
   if (e.state === "in") return <LivePill>{e.clock || e.statusDetail}</LivePill>;
-  if (e.state === "post") return <span className="text-xs font-bold text-mute">{e.statusDetail === "FT" ? "Koniec" : e.statusDetail || "Koniec"}</span>;
+  if (e.state === "post") return <span className="text-xs font-bold text-mute">{/AET/.test(e.statusName) ? "Po dogr." : /PEN/.test(e.statusName) ? "Po karnych" : e.statusDetail === "FT" ? "Koniec" : e.statusDetail || "Koniec"}</span>;
   if (e.state === "void") return <span className="text-xs font-bold text-warn">Przełożony</span>;
   return <span className="num text-base font-semibold text-ink">{fmtTime(e.date)}</span>;
 }
@@ -90,7 +90,7 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
       <span className="pointer-events-none absolute inset-y-2 left-0 w-[2px] origin-center scale-y-0 rounded-r bg-accent transition-transform duration-200 group-hover/row:scale-y-100" aria-hidden />
       <div className="flex justify-center"><StatusCell e={e} /></div>
       <Link href={matchHref(e)} className="min-w-0 space-y-1.5 transition-transform duration-200 group-hover/row:translate-x-0.5">
-        {showLeague ? <div className="mb-0.5"><LeagueBadge league={e.league} logo={e.leagueLogo} size="sm" /></div> : null}
+        {showLeague ? <div className="mb-0.5"><LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} size="sm" /></div> : null}
         <TeamLine t={e.home} score={showScore ? e.home.score : undefined} winner={done && hs > as} dim={done && hs < as} />
         <TeamLine t={e.away} score={showScore ? e.away.score : undefined} winner={done && as > hs} dim={done && as < hs} />
       </Link>

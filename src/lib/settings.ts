@@ -1,4 +1,4 @@
-import { DEFAULT_LEAGUES, LEAGUES, isLeague } from "./leagues";
+import { DEFAULT_LEAGUES, LEAGUES, LEAGUE_BY_ID, isLeague } from "./leagues";
 
 export type NotifyKind = "goals" | "results" | "friends" | "challenges";
 
@@ -6,6 +6,8 @@ export type UserSettings = {
   /** które powiadomienia wysyłać na telefon */
   notify: Record<NotifyKind, boolean>;
   leagues: string[];
+  /** wersja listy rozgrywek: przy starszej dokładamy nowe puchary do już zapisanych wyborów */
+  leaguesV: number;
   oddsApiLeagues: string[];
   refreshSeconds: number;
   onlyWithOdds: boolean;
@@ -25,6 +27,7 @@ export type UserSettings = {
 export const DEFAULT_SETTINGS: UserSettings = {
   notify: { goals: true, results: true, friends: true, challenges: true },
   leagues: DEFAULT_LEAGUES,
+  leaguesV: 2,
   oddsApiLeagues: LEAGUES.filter((l) => l.oddsApiDefault).map((l) => l.id),
   refreshSeconds: 20,
   onlyWithOdds: false,
@@ -39,11 +42,17 @@ export const DEFAULT_SETTINGS: UserSettings = {
 export function sanitizeSettings(raw: unknown): UserSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<UserSettings>;
   const list = (v: unknown, fb: string[]) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && isLeague(x)) : fb);
-  const leagues = list(r.leagues, DEFAULT_SETTINGS.leagues);
+  let leagues = list(r.leagues, DEFAULT_SETTINGS.leagues);
+  // kto zapisał ustawienia, zanim doszły puchary, dostaje puchary krajów, których ligi śledzi
+  if (leagues.length && Number(r.leaguesV ?? 1) < 2) {
+    const countries = new Set(leagues.map((id) => LEAGUE_BY_ID[id].country));
+    leagues = [...new Set([...leagues, ...LEAGUES.filter((l) => l.cup && countries.has(l.country)).map((l) => l.id)])];
+  }
   const n = (r.notify && typeof r.notify === "object" ? r.notify : {}) as Partial<Record<NotifyKind, unknown>>;
   const on = (k: NotifyKind) => (typeof n[k] === "boolean" ? (n[k] as boolean) : DEFAULT_SETTINGS.notify[k]);
   return {
     notify: { goals: on("goals"), results: on("results"), friends: on("friends"), challenges: on("challenges") },
+    leaguesV: 2,
     leagues: leagues.length ? leagues : DEFAULT_SETTINGS.leagues,
     oddsApiLeagues: list(r.oddsApiLeagues, DEFAULT_SETTINGS.oddsApiLeagues),
     refreshSeconds: Math.min(300, Math.max(10, Number(r.refreshSeconds) || DEFAULT_SETTINGS.refreshSeconds)),

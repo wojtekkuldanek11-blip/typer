@@ -16,7 +16,8 @@ type Tab = "table" | "fixtures" | "results";
 export default function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const p = usePoll<Res>(`/api/league/${id}`, 120_000);
-  const [tab, setTab] = useState<Tab>("table");
+  const cup = !!LEAGUE_BY_ID[id]?.cup;
+  const [tab, setTab] = useState<Tab>(cup ? "fixtures" : "table");
   const d = p.data, l = LEAGUE_BY_ID[id];
   if (!l) return <ErrorBox>Nie ma takiej ligi.</ErrorBox>;
   return (
@@ -33,7 +34,8 @@ export default function LeaguePage({ params }: { params: Promise<{ id: string }>
           <p className="mt-1 flex items-center gap-2 text-sm text-mute"><Flag code={l.flag} size={12} /> {l.country}</p>
         </div>
       </header>
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[{ id: "table", label: "Tabela" }, { id: "fixtures", label: "Terminarz" }, { id: "results", label: "Wyniki" }]} /></div>
+      {cup ? <p className="mb-4 text-sm text-mute">Zakłady w pucharach dotyczą 90 minut z doliczonym czasem. Dogrywka i karne się nie liczą.</p> : null}
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[...(cup ? [] : [{ id: "table" as const, label: "Tabela" }]), { id: "fixtures", label: "Terminarz" }, { id: "results", label: "Wyniki" }]} /></div>
       {p.error && !d ? <ErrorBox>Nie udało się pobrać ligi: {p.error}</ErrorBox> : !d ? <Skeleton rows={8} /> : (
         <div key={tab} className="animate-rise">
           {d.errors.length ? <ErrorBox>{d.errors.slice(0, 2).join(". ")}</ErrorBox> : null}
@@ -57,7 +59,7 @@ function Days({ list, empty }: { list: MatchEvent[]; empty: string }) {
     <div className="space-y-4">
       {days.map((evs) => (
         <section key={evs[0].id}>
-          <h2 className="mb-2 text-sm font-bold first-letter:uppercase">{dayLabel(evs[0].date)}</h2>
+          <h2 className="mb-2 text-sm font-bold first-letter:uppercase">{dayLabel(evs[0].date)}{evs[0].round ? <span className="ml-2 font-medium text-mute">{evs[0].round}</span> : null}</h2>
           <div className="card overflow-hidden">{evs.map((e) => <MatchRow key={e.id} e={e} />)}</div>
         </section>
       ))}

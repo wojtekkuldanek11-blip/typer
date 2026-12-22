@@ -52,7 +52,7 @@ export default function TeamPage({ params }: { params: Promise<{ league: string;
 
       {n ? (
         <section className="card card-pad mb-5">
-          <h2 className="section-title mb-4">Ostatnie {n} {n === 1 ? "mecz" : n < 5 ? "mecze" : "meczów"} w lidze</h2>
+          <h2 className="section-title mb-4">Ostatnie {n} {n === 1 ? "mecz" : n < 5 ? "mecze" : "meczów"} w tych rozgrywkach</h2>
           <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
             <Stat label="Gole strzelone na mecz" value={avg(0)} />
             <Stat label="Gole stracone na mecz" value={avg(1)} />
@@ -64,10 +64,10 @@ export default function TeamPage({ params }: { params: Promise<{ league: string;
 
       <div className="grid gap-5 md:grid-cols-2">
         <section><h2 className="section-title mb-2.5">Wyniki</h2>
-          {d.results.length ? <div className="card divide-y divide-line overflow-hidden">{d.results.slice(0, 10).map((e) => <GameLine key={e.id} g={asGame(e)} teamId={id} href={`/mecz/${league}/${e.id}`} sub="" />)}</div> : <Empty>Brak rozegranych meczów w tej lidze.</Empty>}
+          {d.results.length ? <div className="card divide-y divide-line overflow-hidden">{d.results.slice(0, 10).map((e) => <GameLine key={e.id} g={asGame(e)} teamId={id} href={`/mecz/${league}/${e.id}`} sub="" />)}</div> : <Empty>Brak rozegranych meczów w tych rozgrywkach.</Empty>}
         </section>
         <section><h2 className="section-title mb-2.5">Terminarz</h2>
-          {d.fixtures.length ? <div className="card divide-y divide-line overflow-hidden">{d.fixtures.slice(0, 10).map((e) => <GameLine key={e.id} g={asGame(e)} href={`/mecz/${league}/${e.id}`} sub="" />)}</div> : <Empty>Brak zaplanowanych meczów w tej lidze.</Empty>}
+          {d.fixtures.length ? <div className="card divide-y divide-line overflow-hidden">{d.fixtures.slice(0, 10).map((e) => <GameLine key={e.id} g={asGame(e)} href={`/mecz/${league}/${e.id}`} sub="" />)}</div> : <Empty>Brak zaplanowanych meczów w tych rozgrywkach.</Empty>}
         </section>
       </div>
 

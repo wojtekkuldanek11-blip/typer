@@ -73,7 +73,7 @@ function LiveCard({ e }: { e: MatchEvent }) {
         </span>
       ) : null}
       <div className="mb-3 flex items-center justify-between gap-2">
-        <LeagueBadge league={e.league} logo={e.leagueLogo} size="sm" />
+        <LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} size="sm" />
         {isLive ? <LivePill>{e.clock || e.statusDetail}</LivePill> : <span className="text-xs font-bold text-mute">Koniec</span>}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">

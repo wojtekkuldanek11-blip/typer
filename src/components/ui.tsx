@@ -36,7 +36,7 @@ export function LeagueMark({ name, logo, size = 18 }: { name: string; logo?: str
   );
 }
 
-export function LeagueBadge({ league, logo, size = "md" }: { league: string; logo?: string | null; size?: "sm" | "md" }) {
+export function LeagueBadge({ league, logo, size = "md", round }: { league: string; logo?: string | null; size?: "sm" | "md"; round?: string | null }) {
   const l = LEAGUE_BY_ID[league];
   const s = size === "sm" ? 14 : 16;
   return (
@@ -45,7 +45,7 @@ export function LeagueBadge({ league, logo, size = "md" }: { league: string; log
       {logo ? <TeamLogo src={logo} size={s + 4} /> : null}
       <span className="min-w-0 truncate">
         <span className={`font-bold text-ink ${size === "sm" ? "text-xs" : "text-sm"}`}>{l?.name ?? league}</span>
-        {size === "md" && l ? <span className="ml-1.5 text-xs font-medium text-mute">{l.country}</span> : null}
+        {round ? <span className="ml-1.5 text-xs font-medium text-mute">{round}</span> : size === "md" && l ? <span className="ml-1.5 text-xs font-medium text-mute">{l.country}</span> : null}
       </span>
     </span>
   );

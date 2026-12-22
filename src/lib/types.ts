@@ -38,6 +38,8 @@ export type MatchEvent = {
   league: string;
   leagueName: string;
   leagueLogo?: string | null;
+  /** runda pucharu, np. "1/8 finału" */
+  round?: string | null;
   date: string;            // ISO
   day: string;             // klucz dnia ESPN (YYYYMMDD)
   state: EventState;

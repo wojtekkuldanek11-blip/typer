@@ -1,5 +1,5 @@
 import "server-only";
-import { LEAGUE_BY_ID } from "./leagues";
+import { LEAGUE_BY_ID, roundName } from "./leagues";
 import type { CardEvent, CommentaryItem, GoalEvent, MainOdds, MatchDetail, MatchEvent, PastGame, PitchEvent, PitchKind, PlayerLine, StandingGroup, StandingRow, Team } from "./types";
 import { americanToDecimal, dayKeyFromIso, daysBetween } from "./util";
 import { regulationScore } from "./grading";
@@ -47,8 +47,8 @@ export async function leagueCalendar(league: string): Promise<Set<string> | null
   const days = new Set<string>();
   for (const c of cal) {
     if (typeof c === "string") days.add(c.slice(0, 10).replace(/-/g, ""));
-    else if (c?.entries) for (const en of c.entries) addRange(days, en.startDate, en.endDate);
-    else if (c?.startDate) addRange(days, c.startDate, c.endDate);
+    else if (c?.entries) for (const en of c.entries) addEntry(days, en);
+    else if (c?.startDate) addEntry(days, c);
   }
   const result = days.size ? days : null;
   calendarMemo.set(league, { at: Date.now(), days: result });
@@ -57,7 +57,31 @@ export async function leagueCalendar(league: string): Promise<Set<string> | null
 
 function addRange(set: Set<string>, start?: string, end?: string) {
   if (!start) return;
-  for (const d of daysBetween(start.slice(0, 10), (end ?? start).slice(0, 10), 60)) set.add(d);
+  for (const d of daysBetween(start.slice(0, 10), (end ?? start).slice(0, 10), 370)) set.add(d);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Runda w pucharach ma szerokie ramy (np. 4 miesiące), a opis mówi, kiedy naprawdę są mecze: "Dec 1-Jan 26", "Feb 3".
+ * Bierzemy opis z zapasem jednego dnia, a gdy nie da się go odczytać – całe ramy.
+ */
+export function calendarEntryRange(en: { startDate?: string; endDate?: string; detail?: string }): [string, string] | null {
+  if (!en?.startDate) return null;
+  const whole: [string, string] = [en.startDate.slice(0, 10), (en.endDate ?? en.startDate).slice(0, 10)];
+  const m = String(en.detail ?? "").match(/^([A-Z][a-z]{2}) (\d{1,2})(?:\s*-\s*(?:([A-Z][a-z]{2}) )?(\d{1,2}))?$/);
+  if (!m || !MONTHS.includes(m[1]) || (m[3] && !MONTHS.includes(m[3]))) return whole;
+  const y = Number(whole[0].slice(0, 4)), sm = Number(whole[0].slice(5, 7)) - 1;
+  const at = (mon: string, day: string) => { const i = MONTHS.indexOf(mon); return Date.UTC(i < sm - 1 ? y + 1 : y, i, Number(day)); };
+  const a = at(m[1], m[2]), b = m[4] ? at(m[3] ?? m[1], m[4]) : a;
+  if (b < a) return whole;
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  return [iso(a - 86400_000), iso(b + 86400_000)];
+}
+
+function addEntry(set: Set<string>, en: Json) {
+  const r = calendarEntryRange(en);
+  if (r) addRange(set, r[0], r[1]);
 }
 
 /* ---------------- Normalizacja meczu ---------------- */
@@ -163,6 +187,7 @@ export function normalizeEvent(e: Json, league: string, day?: string): MatchEven
     league,
     leagueName: LEAGUE_BY_ID[league]?.name ?? league,
     leagueLogo: logoMemo.get(league) ?? null,
+    ...(LEAGUE_BY_ID[league]?.cup ? { round: roundName(e.season?.slug) } : {}),
     date: e.date ?? comp.date,
     day: day ?? dayKeyFromIso(e.date ?? comp.date),
     state,

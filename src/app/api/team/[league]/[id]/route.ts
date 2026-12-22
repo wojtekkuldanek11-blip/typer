@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/api";
 import { standings, teamSchedule } from "@/lib/espn";
-import { isLeague } from "@/lib/leagues";
+import { isLeague, LEAGUE_BY_ID } from "@/lib/leagues";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ league: string
   const { league, id } = await ctx.params;
   if (!isLeague(league) || !/^\d{1,9}$/.test(id)) return jsonError(404, "Nie ma takiej drużyny");
   try {
-    const [s, table] = await Promise.all([teamSchedule(league, id), standings(league).catch(() => [])]);
+    const [s, table] = await Promise.all([teamSchedule(league, id), LEAGUE_BY_ID[league].cup ? [] : standings(league).catch(() => [])]);
     const group = table.find((g) => g.rows.some((r) => r.teamId === id));
     const i = group?.rows.findIndex((r) => r.teamId === id) ?? -1;
     // fragment tabeli: drużyna i jej sąsiedzi

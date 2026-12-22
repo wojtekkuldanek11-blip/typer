@@ -15,7 +15,7 @@ export function Featured({ e }: { e: MatchEvent | null }) {
       <div className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-100" style={{ opacity: 0.75, background: `linear-gradient(105deg, ${h}66 0%, ${h}1f 38%, transparent 49.8%), linear-gradient(285deg, ${a}66 0%, ${a}1f 38%, transparent 49.8%)` }} aria-hidden />
       <span className="pointer-events-none absolute inset-y-[-20%] left-1/2 w-px rotate-[15deg] bg-white/15" aria-hidden />
       <Link href={matchHref(e)} className="relative flex flex-1 flex-col p-5 pb-3">
-        <div className="flex items-center justify-between gap-2"><LeagueBadge league={e.league} logo={e.leagueLogo} size="sm" /><span className="text-xs font-semibold text-ink/80">Najbliższy mecz</span></div>
+        <div className="flex items-center justify-between gap-2"><LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} size="sm" /><span className="text-xs font-semibold text-ink/80">Najbliższy mecz</span></div>
         <div className="my-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-3 text-center">
           <span className="flex min-w-0 flex-col items-center gap-2"><TeamLogo src={e.home.logo} size={60} className="drop-shadow-[0_6px_18px_rgba(0,0,0,.6)] transition-transform duration-300 group-hover:-translate-x-1 group-hover:scale-110" /><span className="w-full truncate text-sm font-extrabold">{e.home.short}</span></span>
           <span className="px-1"><span className="num block text-[34px] font-semibold leading-none">{fmtTime(e.date)}</span><span className="mt-1 block text-xs font-semibold text-ink/75">{dayLabel(e.date)}</span></span>

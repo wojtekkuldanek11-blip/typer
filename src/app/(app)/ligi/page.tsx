@@ -12,11 +12,14 @@ export default function LeaguesPage() {
   const list = [...(data ?? [])].sort((a, b) => Number(b.active) - Number(a.active));
   return (
     <>
-      <PageHeader title="Ligi" sub="Tabele, terminarze i strony drużyn." />
+      <PageHeader title="Ligi i puchary" sub="Tabele, terminarze i strony drużyn." />
       {error ? <ErrorBox>{error}</ErrorBox> : null}
       {!data && !error ? <Skeleton rows={6} /> : (
+        <div className="space-y-7">{[false, true].map((cup) => (
+          <section key={String(cup)}>
+            <h2 className="section-title mb-3">{cup ? "Puchary krajowe" : "Ligi"}</h2>
         <ul className="stagger grid gap-3 sm:grid-cols-2">
-          {list.map((l) => (
+          {list.filter((l) => !!LEAGUE_BY_ID[l.id]?.cup === cup).map((l) => (
             <li key={l.id}>
               <Link href={`/liga/${l.id}`} className="card card-hover group relative flex items-center gap-4 overflow-hidden p-4">
                 <span className="pointer-events-none absolute -right-3 -top-4 opacity-[0.07] transition-all duration-500 group-hover:scale-110 group-hover:opacity-[0.16]" aria-hidden><LeagueMark name={l.name} logo={l.logo} size={104} /></span>
@@ -30,6 +33,8 @@ export default function LeaguesPage() {
             </li>
           ))}
         </ul>
+          </section>
+        ))}</div>
       )}
     </>
   );

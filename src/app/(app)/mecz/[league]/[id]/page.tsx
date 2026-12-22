@@ -52,7 +52,7 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
         <div className="absolute inset-y-0 right-0 w-1.5" style={{ background: teamColor(e.away.color) }} aria-hidden />
         <div className="relative px-5 py-5 sm:px-8 sm:py-7">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-mute">
-            <Link href={`/liga/${e.league}`} className="hover:opacity-80"><LeagueBadge league={e.league} logo={e.leagueLogo} /></Link>
+            <Link href={`/liga/${e.league}`} className="hover:opacity-80"><LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} /></Link>
             <span>{e.venue}</span>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
@@ -70,7 +70,7 @@ export default function MatchPage({ params }: { params: Promise<{ league: string
                     {e.home.score ?? 0}<span className="px-1 text-mute/60 sm:px-2">:</span>{e.away.score ?? 0}
                   </div>
                   <div className="mt-2.5">
-                    {e.state === "in" ? <LivePill>{e.clock || e.statusDetail}</LivePill> : <span className="text-xs font-bold text-mute">{e.state === "void" ? "Przełożony" : "Koniec meczu"}</span>}
+                    {e.state === "in" ? <LivePill>{e.clock || e.statusDetail}</LivePill> : <span className="text-xs font-bold text-mute">{e.state === "void" ? "Przełożony" : /AET/.test(e.statusName) ? "Koniec po dogrywce" : /PEN/.test(e.statusName) ? "Koniec po rzutach karnych" : "Koniec meczu"}</span>}
                   </div>
                   {b.detail?.halftime ? <div className="mt-1.5 text-xs text-mute">do przerwy {b.detail.halftime.home}:{b.detail.halftime.away}</div> : null}
                 </>

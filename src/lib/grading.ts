@@ -22,11 +22,18 @@ export type Grade = { status: "won" | "lost" | "void"; note: string } | null;
 /** Po tylu godzinach od zakończenia meczu typ bez danych do rozliczenia dostaje zwrot. */
 export const NO_DATA_VOID_HOURS = 72;
 
+/** Czy mecz miał dogrywkę lub karne (zakłady dotyczą tylko 90 minut). */
+export function wentExtra(e: MatchEvent): boolean {
+  return /AET|PEN|EXTRA|SHOOTOUT/i.test(e.statusName) || e.goals.some((g) => minuteBase(g.minute) > 90);
+}
+
 /** Wynik po 90 minutach (bez dogrywki i karnych). */
 export function regulationScore(e: MatchEvent): { home: number; away: number } | null {
   if (e.home.score === null || e.away.score === null) return null;
-  const extra = /AET|PEN|EXTRA|SHOOTOUT/i.test(e.statusName) || e.goals.some((g) => minuteBase(g.minute) > 90);
-  if (!extra) return { home: e.home.score, away: e.away.score };
+  if (!wentExtra(e)) return { home: e.home.score, away: e.away.score };
+  // Wynik po 90 min liczymy z listy goli. W meczach małych klubów bywa niepełna – wtedy niczego nie zgadujemy.
+  const listed = (id: string) => e.goals.filter((g) => g.teamId === id).length;
+  if (listed(e.home.id) !== e.home.score || listed(e.away.id) !== e.away.score) return null;
   let home = 0, away = 0;
   for (const g of e.goals) {
     if (minuteBase(g.minute) > 90) continue;
@@ -65,6 +72,9 @@ export function gradeSelection(sel: GradeInput, ctx: GradeContext): Grade {
   const reg = regulationScore(e);
   if (!reg) return noData("brak potwierdzonego wyniku");
   const scoreTxt = `${reg.home}:${reg.away}`;
+
+  // ESPN podaje statystyki razem z dogrywką. Gdy nie wiadomo, co było do 90. minuty, uczciwy jest zwrot.
+  const extraVoid = (what: string): Grade => ({ status: "void", note: `Dogrywka: brak liczby ${what} do 90. minuty, zwrot` });
 
   const isOver = sel.pick.startsWith("O");
   const ouGrade = (value: number, label: string): Grade => {
@@ -129,6 +139,7 @@ export function gradeSelection(sel: GradeInput, ctx: GradeContext): Grade {
     case "CORNERS_OU": {
       const c = ctx.detail?.corners;
       if (!c) return noData("brak liczby rzutów rożnych");
+      if (wentExtra(e) && c.home + c.away > Number(sel.line)) return extraVoid("rzutów rożnych");
       return ouGrade(c.home + c.away, "Rzuty rożne");
     }
     case "BTTS": {
@@ -159,6 +170,7 @@ export function gradeSelection(sel: GradeInput, ctx: GradeContext): Grade {
     case "CARD": {
       if (!ctx.detail.hasPlayerStats || !("yellowCards" in player.stats)) return noData("brak statystyk kartek");
       const cards = (player.stats.yellowCards ?? 0) + (player.stats.redCards ?? 0);
+      if (cards > 0 && wentExtra(e) && !e.cards.some((c) => c.player === player.name && minuteBase(c.minute) <= 90)) return extraVoid("kartek");
       return { status: cards > 0 ? "won" : "lost", note: `${player.name}: kartki ${cards}` };
     }
     case "FIRST_GOAL":
@@ -176,6 +188,7 @@ export function gradeSelection(sel: GradeInput, ctx: GradeContext): Grade {
       if (!stat || !Number.isFinite(need)) return { status: "void", note: "Nieznana statystyka" };
       if (!ctx.detail.hasPlayerStats || !(stat in player.stats)) return noData("brak statystyk zawodnika");
       const v = player.stats[stat];
+      if (v >= need && wentExtra(e) && !(sel.market === "RED_CARD" && e.cards.some((c) => c.red && c.player === player.name && minuteBase(c.minute) <= 90))) return extraVoid(sel.market === "RED_CARD" ? "kartek" : "zagrań zawodnika");
       return { status: v >= need ? "won" : "lost", note: `${player.name}: ${v}` };
     }
   }
