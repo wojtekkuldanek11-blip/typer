@@ -33,6 +33,8 @@ export type MainOdds = {
   spread?: { line: number; home: number; away: number } | null;
   /** jeden z kursów wyliczony z pozostałych, bo bukmacher go zdjął (tylko do wyceny wykupu, nie do obstawiania) */
   implied?: boolean;
+  /** kursy z chwili otwarcia rynku (total tylko przy tej samej linii) */
+  open?: { home: number | null; draw: number | null; away: number | null; over: number | null; under: number | null };
 };
 
 export type MatchEvent = {
@@ -71,6 +73,8 @@ export type Outcome = {
   pick: string;
   label: string;
   odds: number;
+  /** kurs otwarcia u bukmachera */
+  open?: number | null;
   line?: number | null;
   playerId?: string | null;
   playerName?: string | null;

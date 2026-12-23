@@ -91,9 +91,10 @@ export async function groupDetail(groupId: string, userId: string, period: Perio
   await finishExpired(groupId);
   const [{ data: g }, { data: members }, { data: challenges }] = await Promise.all([
     db().from("groups").select("id, name, invite_code, owner_id, created_at").eq("id", groupId).single(),
-    db().from("group_members").select("user_id, joined_at, profiles(nick, balance)").eq("group_id", groupId),
+    db().from("group_members").select("user_id, joined_at, profiles(nick, balance, avatar)").eq("group_id", groupId),
     db().from("challenges").select("*, challenge_entries(*)").eq("group_id", groupId).order("created_at", { ascending: false }).limit(30),
   ]);
+  if (!members) throw new Error("Baza nie ma jeszcze nowych funkcji. Uruchom plik baza.sql w Supabase.");
   const ids: string[] = (members ?? []).map((m: any) => m.user_id);
   const nick = new Map<string, string>((members ?? []).map((m: any) => [m.user_id, m.profiles?.nick || "gracz"]));
   const bets = await betsOf(ids);
@@ -105,6 +106,7 @@ export async function groupDetail(groupId: string, userId: string, period: Perio
     return {
       userId: m.user_id,
       nick: nick.get(m.user_id)!,
+      avatar: m.profiles?.avatar ?? null,
       me: m.user_id === userId,
       balance: Number(m.profiles?.balance ?? 0),
       joinedAt: m.joined_at,
@@ -172,9 +174,9 @@ export async function groupDetail(groupId: string, userId: string, period: Perio
 
 export async function memberDetail(groupId: string, memberId: string) {
   const [{ data: prof }, bets] = await Promise.all([
-    db().from("profiles").select("nick, balance").eq("id", memberId).single(),
+    db().from("profiles").select("nick, balance, avatar").eq("id", memberId).single(),
     betsOf([memberId], 300),
   ]);
   const s = statsFor(bets);
-  return { userId: memberId, nick: prof?.nick || "gracz", balance: Number(prof?.balance ?? 0), stats: s, bets };
+  return { userId: memberId, nick: prof?.nick || "gracz", avatar: (prof?.avatar ?? null) as string | null, balance: Number(prof?.balance ?? 0), stats: s, bets };
 }

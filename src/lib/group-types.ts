@@ -16,6 +16,7 @@ export type GroupListItem = {
 export type MemberStats = {
   userId: string;
   nick: string;
+  avatar: string | null;
   me: boolean;
   balance: number;
   joinedAt: string;

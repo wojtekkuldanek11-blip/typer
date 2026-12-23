@@ -18,6 +18,7 @@ async function quoteBet(bet: any, settings: UserSettings, events: Map<string, Pr
   const pending = sels.filter((s) => s.status === "pending");
   const no = (reason: string): CashQuote => ({ betId: bet.id, available: false, amount: 0, tax: 0, pending: pending.length, reason });
   if (bet.status !== "pending" || !pending.length) return no("Kupon jest już rozliczony.");
+  if (bet.kind === "system") return no("Kuponu systemowego nie da się wykupić.");
   if (sels.some((s) => s.status === "lost")) return no("Kupon jest już przegrany.");
 
   let value = sels.filter((s) => s.status === "won").reduce((a, s) => a * s.odds, 1);

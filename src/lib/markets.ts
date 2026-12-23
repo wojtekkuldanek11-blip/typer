@@ -40,9 +40,9 @@ export function marketsFromMain(e: MatchEvent, odds: MainOdds | null): Market[] 
     out.push({
       code: "1X2", key: "1X2", label: "Wynik meczu (90 min)", group: "Wynik", source: odds.source,
       outcomes: [
-        { pick: "1", label: e.home.name, odds: odds.home },
-        { pick: "X", label: "Remis", odds: odds.draw },
-        { pick: "2", label: e.away.name, odds: odds.away },
+        { pick: "1", label: e.home.name, odds: odds.home, open: odds.open?.home },
+        { pick: "X", label: "Remis", odds: odds.draw, open: odds.open?.draw },
+        { pick: "2", label: e.away.name, odds: odds.away, open: odds.open?.away },
       ],
     });
   }
@@ -51,8 +51,8 @@ export function marketsFromMain(e: MatchEvent, odds: MainOdds | null): Market[] 
     out.push({
       code: "OU", key: `OU:${l}`, label: `Liczba goli ${fmtLine(l)}`, group: "Gole", source: odds.source,
       outcomes: [
-        { pick: "O", label: `Powyżej ${fmtLine(l)}`, odds: odds.total.over, line: l },
-        { pick: "U", label: `Poniżej ${fmtLine(l)}`, odds: odds.total.under, line: l },
+        { pick: "O", label: `Powyżej ${fmtLine(l)}`, odds: odds.total.over, open: odds.open?.over, line: l },
+        { pick: "U", label: `Poniżej ${fmtLine(l)}`, odds: odds.total.under, open: odds.open?.under, line: l },
       ],
     });
   }

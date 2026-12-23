@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { findOutcome } from "./markets";
 import { LIVE_DELAY_MS, liveBlock, liveState } from "./live-bets";
+import { systemOdds } from "./play-logic";
 import { matchBundle } from "./service";
 import type { UserSettings } from "./settings";
 import { supabaseAdmin } from "./supabase/admin";
@@ -16,6 +17,9 @@ export const PlaceBetSchema = z.object({
   acceptChanges: z.boolean().optional(),
   /** kurs łączny, który widział użytkownik (do wykrycia zmiany) */
   quotedTotal: z.number().optional(),
+  /** kupon systemowy: ile typów musi wejść */
+  system: z.number().int().min(2).max(10).optional(),
+  note: z.string().trim().max(280).optional(),
   selections: z
     .array(
       z.object({
@@ -135,8 +139,11 @@ export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSch
     }
     priced = again;
   }
-  if (input.quotedTotal !== undefined && Math.abs(priced.total - input.quotedTotal) > 0.011 && !input.acceptChanges) {
-    return { ok: false, status: 409, error: `Kurs łączny zmienił się na ${priced.total.toFixed(2)}. Potwierdź ponownie.`, changed: [] };
+  const system = input.system && input.system < priced.rows.length ? input.system : undefined;
+  if (system && (priced.rows.length > 10 || priced.groups.length)) return { ok: false, status: 400, error: priced.groups.length ? "W systemie każdy typ musi być z innego meczu." : "System może mieć najwyżej 10 typów." };
+  const total = system ? round2(systemOdds(priced.rows.map((r) => r.odds), system)) : priced.total;
+  if (input.quotedTotal !== undefined && Math.abs(total - input.quotedTotal) > 0.011 && !input.acceptChanges) {
+    return { ok: false, status: 409, error: `Kurs łączny zmienił się na ${total.toFixed(2)}. Potwierdź ponownie.`, changed: [] };
   }
   const { data, error } = await supabaseAdmin().rpc("place_bet" as never, {
     p_user: userId,
@@ -145,7 +152,9 @@ export async function placeBet(userId: string, input: z.infer<typeof PlaceBetSch
     p_stake_tax: settings.stakeTax,
     p_win_tax_rate: settings.winTaxRate,
     p_win_tax_threshold: settings.winTaxThreshold,
+    ...(system ? { p_system: system } : {}),
+    ...(input.note ? { p_note: input.note } : {}),
   } as never);
-  if (error) return { ok: false, status: 400, error: error.message };
+  if (error) return { ok: false, status: 400, error: /place_bet/.test(error.message) ? "Baza nie ma jeszcze nowych funkcji. Uruchom plik baza.sql w Supabase." : error.message };
   return { ok: true, betId: String(data) };
 }

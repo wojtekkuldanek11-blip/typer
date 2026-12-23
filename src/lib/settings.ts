@@ -1,11 +1,16 @@
 import { DEFAULT_LEAGUES, LEAGUES, LEAGUE_BY_ID, isLeague } from "./leagues";
 
-export type NotifyKind = "goals" | "results" | "friends" | "challenges";
+export type NotifyKind = "goals" | "results" | "friends" | "challenges" | "favorites";
+export type FavTeam = { id: string; name: string; league: string; logo: string | null };
 
 export type UserSettings = {
   /** które powiadomienia wysyłać na telefon */
   notify: Record<NotifyKind, boolean>;
   leagues: string[];
+  /** ulubione drużyny: ich mecze na górze Startu i powiadomienia */
+  favorites: FavTeam[];
+  /** dźwięk przy golu i wygranej */
+  sounds: boolean;
   /** wersja listy rozgrywek: przy starszej dokładamy nowe puchary do już zapisanych wyborów */
   leaguesV: number;
   oddsApiLeagues: string[];
@@ -25,7 +30,9 @@ export type UserSettings = {
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  notify: { goals: true, results: true, friends: true, challenges: true },
+  notify: { goals: true, results: true, friends: true, challenges: true, favorites: true },
+  favorites: [],
+  sounds: true,
   leagues: DEFAULT_LEAGUES,
   leaguesV: 3,
   oddsApiLeagues: LEAGUES.filter((l) => l.oddsApiDefault).map((l) => l.id),
@@ -52,7 +59,9 @@ export function sanitizeSettings(raw: unknown): UserSettings {
   const n = (r.notify && typeof r.notify === "object" ? r.notify : {}) as Partial<Record<NotifyKind, unknown>>;
   const on = (k: NotifyKind) => (typeof n[k] === "boolean" ? (n[k] as boolean) : DEFAULT_SETTINGS.notify[k]);
   return {
-    notify: { goals: on("goals"), results: on("results"), friends: on("friends"), challenges: on("challenges") },
+    notify: { goals: on("goals"), results: on("results"), friends: on("friends"), challenges: on("challenges"), favorites: on("favorites") },
+    favorites: favs(r.favorites),
+    sounds: typeof r.sounds === "boolean" ? r.sounds : DEFAULT_SETTINGS.sounds,
     leaguesV: 3,
     leagues: leagues.length ? leagues : DEFAULT_SETTINGS.leagues,
     oddsApiLeagues: list(r.oddsApiLeagues, DEFAULT_SETTINGS.oddsApiLeagues),
@@ -65,6 +74,12 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     showDerived: typeof r.showDerived === "boolean" ? r.showDerived : DEFAULT_SETTINGS.showDerived,
     winTaxThreshold: Number.isFinite(Number(r.winTaxThreshold)) && Number(r.winTaxThreshold) >= 0 ? Number(r.winTaxThreshold) : DEFAULT_SETTINGS.winTaxThreshold,
   };
+}
+
+function favs(v: unknown): FavTeam[] {
+  if (!Array.isArray(v)) return [];
+  const ok = v.filter((t): t is FavTeam => !!t && typeof t === "object" && /^\d{1,9}$/.test(String(t.id)) && typeof t.name === "string" && isLeague(String(t.league)));
+  return [...new Map(ok.map((t) => [String(t.id), { id: String(t.id), name: t.name.slice(0, 60), league: t.league, logo: typeof t.logo === "string" && t.logo.startsWith("https://a.espncdn.com/") ? t.logo : null }])).values()].slice(0, 20);
 }
 
 function frac(v: unknown, fb: number, max: number): number {

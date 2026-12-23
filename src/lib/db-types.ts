@@ -28,7 +28,11 @@ export type SelectionRow = {
 export type BetRow = {
   id: string;
   user_id?: string;
-  kind: "single" | "acca";
+  kind: "single" | "acca" | "system";
+  /** kupon systemowy: ile typów musi wejść */
+  system_k?: number | null;
+  note?: string | null;
+  shared_id?: string | null;
   stake: number;
   total_odds: number;
   potential_return: number;
@@ -44,7 +48,7 @@ export type BetRow = {
 
 export type TxRow = {
   id: string;
-  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset" | "challenge" | "challenge_win" | "cashout";
+  type: "deposit" | "withdraw" | "stake" | "payout" | "refund" | "reset" | "challenge" | "challenge_win" | "cashout" | "duel" | "duel_win";
   amount: number;
   balance_after: number;
   bet_id: string | null;

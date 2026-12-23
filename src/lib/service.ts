@@ -1,10 +1,11 @@
 import "server-only";
-import { LEAGUE_BY_ID } from "./leagues";
-import { eventsForDays, findEvent, nextCupEvents, parseDetail, playerNames, propBets, summary } from "./espn";
+import { LEAGUE_BY_ID, LEAGUES } from "./leagues";
+import { matchScore } from "./play-logic";
+import { eventsForDays, findEvent, nextCupEvents, leagueTeams, parseDetail, playerNames, propBets, summary, teamSchedule, type TeamRef } from "./espn";
 import { liveBlock, liveMarkets } from "./live-bets";
 import { marketsDerived, marketsFromMain, marketsFromProps } from "./markets";
 import { matchOddsApiEvent, oddsApiEnabled, oddsApiLeague, oddsFromOddsApi } from "./oddsapi";
-import type { UserSettings } from "./settings";
+import type { FavTeam, UserSettings } from "./settings";
 import { DEFAULT_SETTINGS, sanitizeSettings } from "./settings";
 import type { Market, MatchDetail, MatchEvent } from "./types";
 import { dayKeyFromIso, dayRange } from "./util";
@@ -16,7 +17,7 @@ export async function loadSettings(sb: any, userId: string): Promise<UserSetting
   return data ? sanitizeSettings(data.settings) : DEFAULT_SETTINGS;
 }
 
-export type View = "upcoming" | "live" | "results" | "all" | "cups";
+export type View = "upcoming" | "live" | "results" | "all" | "cups" | "favorites";
 
 export async function listEvents(view: View, settings: UserSettings, leagues?: string[]) {
   const ls = (leagues?.length ? leagues : settings.leagues).filter((l) => LEAGUE_BY_ID[l]);
@@ -25,6 +26,15 @@ export async function listEvents(view: View, settings: UserSettings, leagues?: s
     const { events, errors } = await nextCupEvents(ls.filter((l) => LEAGUE_BY_ID[l].cup), dayRange(0, 45));
     await attachOddsApi(events, settings, errors);
     return { events, errors, updatedAt: new Date().toISOString() };
+  }
+  if (view === "favorites") {
+    const fav = new Set(settings.favorites.map((t) => t.id));
+    if (!fav.size) return { events: [], errors: [], updatedAt: new Date().toISOString() };
+    const { events, errors } = await eventsForDays(favLeagues(settings.favorites), dayRange(-1, 7), today);
+    const now = Date.now();
+    const mine = events.filter((e) => (fav.has(e.home.id) || fav.has(e.away.id)) && (e.state === "pre" || e.state === "in" || (e.state === "post" && Date.parse(e.date) > now - 20 * 3600_000)));
+    await attachOddsApi(mine, settings, errors);
+    return { events: mine, errors, updatedAt: new Date().toISOString() };
   }
   const days =
     view === "upcoming" ? dayRange(0, 7) :
@@ -39,6 +49,32 @@ export async function listEvents(view: View, settings: UserSettings, leagues?: s
   if (view === "results") list = events.filter((e) => e.state === "post" || e.state === "void").reverse();
   await attachOddsApi(list, settings, errors);
   return { events: list, errors, updatedAt: new Date().toISOString() };
+}
+
+/** Rozgrywki, w których może zagrać ulubiona drużyna: jej liga, puchary jej kraju i puchary europejskie. */
+export function favLeagues(teams: Pick<FavTeam, "league">[]): string[] {
+  const countries = new Set(teams.map((t) => LEAGUE_BY_ID[t.league]?.country));
+  return LEAGUES.filter((l) => l.id.startsWith("uefa.") || teams.some((t) => t.league === l.id) || (l.cup && countries.has(l.country))).map((l) => l.id);
+}
+
+export type SearchHit = TeamRef & { next: MatchEvent | null };
+/** Szuka drużyn we wszystkich ligach i dokłada najbliższy mecz każdej z nich. */
+export async function searchTeams(q: string): Promise<SearchHit[]> {
+  const ids = LEAGUES.filter((l) => !l.cup).map((l) => l.id).sort((a, b) => Number(a.startsWith("uefa.")) - Number(b.startsWith("uefa.")));
+  const lists = await Promise.all(ids.map((l) => leagueTeams(l).catch(() => [] as TeamRef[])));
+  const seen = new Map<string, { t: TeamRef; s: number }>();
+  for (const t of lists.flat()) {
+    const s = Math.max(matchScore(q, t.name), matchScore(q, t.short));
+    if (s > 0 && !seen.has(t.id)) seen.set(t.id, { t, s });
+  }
+  const top = [...seen.values()].sort((a, b) => b.s - a.s || a.t.name.localeCompare(b.t.name)).slice(0, 6).map((x) => x.t);
+  if (!top.length) return [];
+  const { events } = await eventsForDays(favLeagues(top), dayRange(-1, 7), dayKeyFromIso(new Date().toISOString()));
+  return Promise.all(top.map(async (t) => {
+    const near = events.find((e) => (e.state === "in" || e.state === "pre") && (e.home.id === t.id || e.away.id === t.id));
+    const next = near ?? (await teamSchedule(t.league, t.id).then((s) => s.fixtures[0] ?? null).catch(() => null));
+    return { ...t, next };
+  }));
 }
 
 /** Dla meczów bez kursów DraftKings – kursy europejskich bukmacherów z The Odds API (jeśli włączone). */

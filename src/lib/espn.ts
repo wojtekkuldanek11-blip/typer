@@ -111,7 +111,10 @@ export function parseMainOdds(comp: Json): MainOdds | null {
   const sHome = americanToDecimal(sh?.odds), sAway = americanToDecimal(sa?.odds);
   if (Number.isFinite(sLine) && sHome && sAway && Math.abs(parseFloat(String(sa?.line)) + sLine) < 0.01) spread = { line: sLine, home: sHome, away: sAway };
   if (!home && !away && !draw && !total) return null;
-  return { source: `${o.provider?.displayName ?? o.provider?.name ?? "Bukmacher"} (ESPN)`, home, draw, away, total, spread };
+  const at = (n: Json) => americanToDecimal(n?.open?.odds);
+  const sameLine = total && parseFloat(String(o.total?.over?.open?.line ?? "").replace(/^[ou]/, "")) === total.line;
+  const open = { home: at(o.moneyline?.home), draw: at(o.moneyline?.draw), away: at(o.moneyline?.away), over: sameLine ? at(o.total?.over) : null, under: sameLine ? at(o.total?.under) : null };
+  return { source: `${o.provider?.displayName ?? o.provider?.name ?? "Bukmacher"} (ESPN)`, home, draw, away, total, spread, ...(Object.values(open).some(Boolean) ? { open } : {}) };
 }
 
 function team(c: Json): Team {
@@ -558,6 +561,40 @@ export function parseStandings(data: Json): StandingGroup[] {
 
 export async function standings(league: string): Promise<StandingGroup[]> {
   return parseStandings(await getJson(`https://site.api.espn.com/apis/v2/sports/soccer/${league}/standings`, 300));
+}
+
+export type Leader = { id: string; name: string; teamId: string; team: string; logo: string | null; value: number; games: number; goals: number; assists: number };
+
+/** Najlepsi strzelcy i asystenci. */
+export function parseLeaders(data: Json): { goals: Leader[]; assists: Leader[]; season: string | null } {
+  const list = (name: string): Leader[] => {
+    const cat = (data?.stats ?? []).find((s: Json) => s?.name === name);
+    return (cat?.leaders ?? []).slice(0, 50).flatMap((l: Json) => {
+      const a = l.athlete ?? {}, t = a.team ?? {};
+      if (!a.id || !Number.isFinite(Number(l.value))) return [];
+      const st = (n: string) => Number((a.statistics ?? []).find((x: Json) => x?.name === n)?.value ?? 0) || 0;
+      const id = String(t.id ?? "");
+      return [{ id: String(a.id), name: a.displayName ?? "?", teamId: id, team: t.displayName ?? t.name ?? "", logo: t.logos?.[0]?.href ?? teamLogoUrl(id), value: Number(l.value), games: st("appearances"), goals: st("totalGoals"), assists: st("goalAssists") }];
+    });
+  };
+  return { goals: list("goalsLeaders"), assists: list("assistsLeaders"), season: data?.season?.displayName ?? null };
+}
+export async function leaders(league: string) {
+  return parseLeaders(await getJson(`${SITE}/${league}/statistics`, 3600));
+}
+
+export type TeamRef = { id: string; name: string; short: string; logo: string | null; color: string | null; league: string };
+const teamsMemo = new Map<string, { at: number; teams: TeamRef[] }>();
+export async function leagueTeams(league: string): Promise<TeamRef[]> {
+  const memo = teamsMemo.get(league);
+  if (memo && Date.now() - memo.at < 86400_000) return memo.teams;
+  const data = await getJson(`${SITE}/${league}/teams`, 86400);
+  const teams: TeamRef[] = (data?.sports?.[0]?.leagues?.[0]?.teams ?? []).flatMap((x: Json) => {
+    const t = x?.team ?? {};
+    return t.id ? [{ id: String(t.id), name: t.displayName ?? "?", short: t.shortDisplayName ?? t.displayName ?? "?", logo: t.logos?.[0]?.href ?? teamLogoUrl(String(t.id)), color: /^[0-9a-f]{6}$/i.test(t.color ?? "") ? t.color : null, league }] : [];
+  });
+  if (teams.length) teamsMemo.set(league, { at: Date.now(), teams });
+  return teams;
 }
 
 /** Mecze drużyny w danej lidze: rozegrane i zaplanowane. */
