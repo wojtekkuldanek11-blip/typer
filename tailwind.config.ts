@@ -10,10 +10,10 @@ export default {
   theme: {
     extend: {
       colors: {
-        ground: "#0e1114",
-        panel: "#151a1f",
-        panel2: "#1c2229",
-        line: "#252c35",
+        ground: "#0a0d10",
+        panel: "#12171c",
+        panel2: "#1b2129",
+        line: "#232b34",
         ink: "#edf1f5",
         mute: "#8b96a3",
         accent: { DEFAULT: "#76e11f", soft: "#76e11f1a", ink: "#0c1a04" },
@@ -25,8 +25,9 @@ export default {
       fontFamily: {
         sans: ["Manrope", "system-ui", "sans-serif"],
         num: ["'Saira Semi Condensed'", "Manrope", "sans-serif"],
+        display: ["Saira", "Manrope", "sans-serif"],
       },
-      borderRadius: { xl: "14px" },
+      borderRadius: { xl: "16px", "2xl": "22px" },
       keyframes: {
         pulseDot: { "50%": { opacity: "0.25" } },
         fadeIn: { from: { opacity: "0" }, to: { opacity: "1" } },
