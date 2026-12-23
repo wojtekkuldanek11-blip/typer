@@ -6,6 +6,7 @@ import { BarChart3, CalendarDays, History, LayoutDashboard, LogOut, Menu, Radio,
 import { useApp, useSlip } from "./providers";
 import { LEAGUE_GROUPS, leagueGroup } from "@/lib/leagues";
 import { BetSlip } from "./betslip";
+import { RecentBets, useWide } from "./recent-bets";
 import { Logo } from "./logo";
 import { AnimatedNumber, Flag, LeagueMark } from "./ui";
 import { fmtMoney } from "@/lib/format";
@@ -70,6 +71,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { balance, email } = useApp();
   const slip = useSlip();
+  const wide = useWide();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
 
@@ -122,7 +124,13 @@ export function Shell({ children }: { children: ReactNode }) {
 
         <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <main className="min-w-0 pb-28 lg:pb-8">{children}</main>
-          <div className="hidden xl:block"><div className="sticky top-6"><BetSlip /></div></div>
+          <div className="hidden xl:block">
+            {/* kolumna przewija się osobno, więc kupon jest zawsze pod ręką */}
+            <div className="no-bar sticky top-6 max-h-[calc(100vh-3rem)] space-y-6 overflow-y-auto pb-2">
+              <BetSlip />
+              {wide && !/^\/(kupony|historia)/.test(path) ? <RecentBets /> : null}
+            </div>
+          </div>
         </div>
       </div>
 

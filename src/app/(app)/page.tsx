@@ -8,7 +8,7 @@ import { usePoll } from "@/lib/hooks";
 import { balanceSeries, streaks, summarize } from "@/lib/analytics";
 import { fmtMoney, fmtSigned } from "@/lib/format";
 import { BalanceChart, OutcomeDonut } from "@/components/charts";
-import { BetCard, useCashQuotes } from "@/components/bet-card";
+import { RecentBets, useWide } from "@/components/recent-bets";
 import { Featured } from "@/components/featured";
 import { MatchRow } from "@/components/match-row";
 import { AnimatedNumber, Empty, Freshness, LiveDot, Skeleton, Stat } from "@/components/ui";
@@ -27,9 +27,9 @@ export default function Dashboard() {
 
   const s = useMemo(() => summarize(bets ?? []), [bets]);
   const streak = useMemo(() => streaks(bets ?? []), [bets]);
-  const cash = useCashQuotes(bets);
+  const wide = useWide();
   const series = useMemo(() => balanceSeries(tx ?? []), [tx]);
-  const liveMap = useMemo(() => new Map((live.data?.events ?? []).map((e) => [e.id, e])), [live.data]);
+  const playing = (live.data?.events ?? []).filter((e) => e.state === "in");
   const next = (upcoming.data?.events ?? []).filter((e) => e.odds?.home).slice(0, 9);
   // najwyżej 3 mecze z jednego pucharu, żeby jedna runda nie zajęła całej listy
   const cupList = useMemo(() => {
@@ -63,14 +63,25 @@ export default function Dashboard() {
         <Stat label="Kupony" value={s.total} hint={`${s.pending} w grze`} />
       </dl>
 
+      {/* sekcja pojawia się tylko wtedy, gdy naprawdę trwa jakiś mecz */}
+      {playing.length ? (
+        <section className="mt-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="section-title"><LiveDot />Na żywo</h2>
+            <Freshness updatedAt={live.updatedAt} error={live.error} loading={live.loading} onReload={live.reload} />
+          </div>
+          <div className="card stagger overflow-hidden">{playing.slice(0, 6).map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>
+        </section>
+      ) : null}
+
       <section className="mt-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="section-title"><LiveDot />Na żywo</h2>
-          <Freshness updatedAt={live.updatedAt} error={live.error} loading={live.loading} onReload={live.reload} />
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="section-title">Najbliższe mecze</h2>
+          <Link href="/mecze" className="group flex items-center gap-1 text-sm font-semibold text-accent">Wszystkie <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></Link>
         </div>
-        {live.loading && !live.data ? <Skeleton rows={2} /> : live.data?.events.length ? (
-          <div className="card stagger overflow-hidden">{live.data.events.slice(0, 6).map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>
-        ) : <Empty>Teraz nie trwa żaden mecz z wybranych lig.</Empty>}
+        {upcoming.loading && !upcoming.data ? <Skeleton rows={4} /> : next.length > 1 ? (
+          <div className="card stagger overflow-hidden">{next.slice(1).map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>
+        ) : <Empty>Brak kolejnych meczów z kursami.</Empty>}
       </section>
 
       {cups.loading || cupList.length ? (
@@ -83,32 +94,14 @@ export default function Dashboard() {
         </section>
       ) : null}
 
-      <section className="mt-6 grid gap-6 2xl:grid-cols-2">
-        <div>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="section-title">Najbliższe mecze</h2>
-            <Link href="/mecze" className="group flex items-center gap-1 text-sm font-semibold text-accent">Wszystkie <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></Link>
-          </div>
-          {upcoming.loading && !upcoming.data ? <Skeleton rows={4} /> : next.length > 1 ? (
-            <div className="card stagger overflow-hidden">{next.slice(1).map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>
-          ) : <Empty>Brak kolejnych meczów z kursami.</Empty>}
-        </div>
-        <div>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="section-title">Ostatnie kupony</h2>
-            <Link href="/kupony" className="group flex items-center gap-1 text-sm font-semibold text-accent">Wszystkie <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></Link>
-          </div>
-          {!bets ? <Skeleton rows={3} /> : bets.length ? (
-            <div className="stagger space-y-3">{bets.slice(0, 4).map((b) => <BetCard key={b.id} bet={b} live={liveMap} cash={cash.quotes.get(b.id)} onChanged={cash.reload} />)}</div>
-          ) : <Empty>Nie masz jeszcze kuponów. Wybierz kurs przy meczu, aby zacząć.</Empty>}
-          {bets && bets.length ? (
-            <div className="card card-pad mt-4">
-              <h2 className="section-title mb-3">Wyniki kuponów</h2>
-              <OutcomeDonut won={s.won} lost={s.lost} voided={s.void} pending={s.pending} />
-            </div>
-          ) : null}
-        </div>
-      </section>
+      {wide === false ? <div className="mt-6"><RecentBets count={4} /></div> : null}
+
+      {bets && bets.length ? (
+        <section className="card card-pad mt-6">
+          <h2 className="section-title mb-3">Wyniki kuponów</h2>
+          <OutcomeDonut won={s.won} lost={s.lost} voided={s.void} pending={s.pending} />
+        </section>
+      ) : null}
     </>
   );
 }
