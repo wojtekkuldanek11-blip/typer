@@ -64,7 +64,7 @@ export function Season({ group }: { group: string }) {
 
 /* ---------------- Typy na cały sezon ---------------- */
 
-const DOMESTIC = LEAGUES.filter((l) => !l.cup && !l.id.startsWith("uefa.") && l.id !== "eng.2");
+const DOMESTIC = LEAGUES.filter((l) => l.season);
 
 export function Pools({ group }: { group: string }) {
   const { data: d, error, act, busy } = usePlay<{ pools: PoolView[] }>(group, "pools", 300_000);

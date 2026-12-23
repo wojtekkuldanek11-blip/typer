@@ -4,7 +4,7 @@ import type { BetRow } from "./db-types";
 import { eventsForDays, findEvent, leaders, standings } from "./espn";
 import { fmtMoney } from "./format";
 import { regulationScore, NO_DATA_VOID_HOURS } from "./grading";
-import { DEFAULT_LEAGUES, LEAGUE_BY_ID } from "./leagues";
+import { TOP_LEAGUES, LEAGUE_BY_ID } from "./leagues";
 import { normBet } from "./norm";
 import { monthKey, pickMatchOfDay, poolPoints, poolState, prevMonth, SEASON_START, seasonLine, tipPoints, type Named, type PoolResult, type SeasonTip, type TipResult } from "./play-logic";
 import { pickName, type ChatMsg, type DuelView, type MatchRef, type Person, type PoolView, type RoundView, type SeasonData, type SeasonRow, type SharedView, type Social, type TyperData } from "./play-types";
@@ -98,7 +98,7 @@ async function ensureMatchOfDay(groupId: string) {
   const day = warsawDay(Date.now());
   const { data } = await db().from("tip_rounds").select("id").eq("group_id", groupId).eq("kind", "day").eq("day", day).maybeSingle();
   if (data) return;
-  const best = pickMatchOfDay((await upcoming(DEFAULT_LEAGUES, -1, 1, 15)).filter((e) => warsawDay(e.date) === day));
+  const best = pickMatchOfDay((await upcoming(TOP_LEAGUES, -1, 1, 15)).filter((e) => warsawDay(e.date) === day));
   if (!best) return;
   await db().from("tip_rounds").upsert({ group_id: groupId, kind: "day", day, title: "Mecz dnia", matches: [ref(best)] }, { onConflict: "group_id,kind,day", ignoreDuplicates: true });
 }
@@ -108,7 +108,7 @@ export async function createRound(groupId: string, me: string, league: string) {
   if (!mix && !LEAGUE_BY_ID[league]) throw new PlayError("Nieznana liga");
   const { count } = await db().from("tip_rounds").select("id", { count: "exact", head: true }).eq("group_id", groupId).eq("kind", "round").eq("done", false);
   if ((count ?? 0) >= 5) throw new PlayError("Najpierw niech skończy się któraś z trwających kolejek (najwyżej 5 naraz).");
-  let list = await upcoming(mix ? DEFAULT_LEAGUES : [league], 0, mix ? 7 : 21, 30);
+  let list = await upcoming(mix ? TOP_LEAGUES : [league], 0, mix ? 7 : 21, 30);
   if (mix) {
     const best: MatchEvent[] = [];
     let rest = [...list];
@@ -332,7 +332,7 @@ async function poolBase(league: string) {
 
 export async function poolCreate(groupId: string, me: string, league: string, days: number) {
   const l = LEAGUE_BY_ID[league];
-  if (!l || l.cup || league.startsWith("uefa.")) throw new PlayError("Wybierz ligę krajową");
+  if (!l?.season) throw new PlayError("Wybierz ligę krajową");
   const { error } = await db().from("season_pools").insert({ group_id: groupId, league, season: seasonName(), deadline: new Date(Date.now() + days * 86400_000).toISOString(), created_by: me });
   if (error?.code === "23505") throw new PlayError("Typy na tę ligę już są w Waszej grupie");
   must({ data: null, error });

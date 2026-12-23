@@ -1,4 +1,4 @@
-import { DEFAULT_LEAGUES, LEAGUES, LEAGUE_BY_ID, isLeague } from "./leagues";
+import { ADDED_LEAGUES, DEFAULT_LEAGUES, LEAGUES, LEAGUE_BY_ID, isLeague } from "./leagues";
 
 export type NotifyKind = "goals" | "results" | "friends" | "challenges" | "favorites";
 export type FavTeam = { id: string; name: string; league: string; logo: string | null };
@@ -34,7 +34,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   favorites: [],
   sounds: true,
   leagues: DEFAULT_LEAGUES,
-  leaguesV: 3,
+  leaguesV: 5,
   oddsApiLeagues: LEAGUES.filter((l) => l.oddsApiDefault).map((l) => l.id),
   refreshSeconds: 20,
   onlyWithOdds: false,
@@ -56,13 +56,16 @@ export function sanitizeSettings(raw: unknown): UserSettings {
     const countries = new Set(leagues.map((id) => LEAGUE_BY_ID[id].country));
     leagues = [...new Set([...leagues, ...LEAGUES.filter((l) => l.cup && (v < 2 || l.superCup) && countries.has(l.country)).map((l) => l.id)])];
   }
+  // liga saudyjska doszła później: dokładamy ją raz, potem można ją wyłączyć
+  if (leagues.length && v < 4) leagues = [...new Set([...leagues, "ksa.1", "ksa.kings.cup"])];
+  if (leagues.length && v < 5) leagues = [...new Set([...leagues, ...ADDED_LEAGUES])];
   const n = (r.notify && typeof r.notify === "object" ? r.notify : {}) as Partial<Record<NotifyKind, unknown>>;
   const on = (k: NotifyKind) => (typeof n[k] === "boolean" ? (n[k] as boolean) : DEFAULT_SETTINGS.notify[k]);
   return {
     notify: { goals: on("goals"), results: on("results"), friends: on("friends"), challenges: on("challenges"), favorites: on("favorites") },
     favorites: favs(r.favorites),
     sounds: typeof r.sounds === "boolean" ? r.sounds : DEFAULT_SETTINGS.sounds,
-    leaguesV: 3,
+    leaguesV: 5,
     leagues: leagues.length ? leagues : DEFAULT_SETTINGS.leagues,
     oddsApiLeagues: list(r.oddsApiLeagues, DEFAULT_SETTINGS.oddsApiLeagues),
     refreshSeconds: Math.min(300, Math.max(10, Number(r.refreshSeconds) || DEFAULT_SETTINGS.refreshSeconds)),

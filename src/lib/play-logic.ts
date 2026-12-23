@@ -66,7 +66,8 @@ export function poolState(table: StandingGroup[], goals: { id: string; name: str
   const rows = table[0]?.rows ?? [];
   if (rows.length < 10) return null;
   const n = (r: (typeof rows)[number]): Named => ({ id: r.teamId, name: r.name, logo: r.logo });
-  const down = rows.filter((r) => r.zone?.label === "Spadek");
+  // niektóre ligi (np. saudyjska) nie mają w ESPN oznaczonych stref: wtedy spadają trzy ostatnie drużyny
+  const down = rows.some((r) => r.zone) ? rows.filter((r) => r.zone?.label === "Spadek") : rows.slice(-3);
   const top = goals.length ? Math.max(...goals.map((g) => g.value)) : 0;
   return {
     champion: n(rows[0]),
@@ -208,7 +209,7 @@ export function pickMatchOfDay<T extends { league: string; id: string; odds: { h
 
 export const plain = (s: string) => s.toLowerCase().replace(/ł/g, "l").replace(/ø/g, "o").replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 /** Potoczne i polskie nazwy, których ESPN nie zna. */
-const ALIAS: Record<string, string> = { inter: "internazionale", bayern: "bayern munich", barca: "barcelona", "man city": "manchester city", "man utd": "manchester united", psg: "paris saint germain", bvb: "borussia dortmund", juve: "juventus", sporting: "sporting cp", lipsk: "rb leipzig", mediolan: "milan", rzym: "roma", neapol: "napoli", monachium: "bayern munich", marsylia: "marseille", sewilla: "sevilla", walencja: "valencia", lizbona: "benfica" };
+const ALIAS: Record<string, string> = { polska: "poland", niemcy: "germany", hiszpania: "spain", wlochy: "italy", anglia: "england", francja: "france", portugalia: "portugal", holandia: "netherlands", ukraina: "ukraine", czechy: "czechia", inter: "internazionale", bayern: "bayern munich", barca: "barcelona", "man city": "manchester city", "man utd": "manchester united", psg: "paris saint germain", bvb: "borussia dortmund", juve: "juventus", sporting: "sporting cp", lipsk: "rb leipzig", mediolan: "milan", rzym: "roma", neapol: "napoli", monachium: "bayern munich", marsylia: "marseille", sewilla: "sevilla", walencja: "valencia", lizbona: "benfica" };
 
 /** Im wyżej, tym lepiej pasuje; 0 = nie pasuje. */
 export function matchScore(query: string, name: string): number {

@@ -18,8 +18,22 @@ export class SourceError extends Error {
 }
 
 /** revalidate = 0: bez pamięci podręcznej (gdy od świeżości zależą monety: stawianie, wykup, gole). */
+/** Przy wielu ligach naraz: najwyżej 24 zapytania jednocześnie i 9 s na odpowiedź, żeby jedna wolna liga nie blokowała reszty. */
+let running = 0;
+const waiting: (() => void)[] = [];
 async function getJson(url: string, revalidate: number): Promise<Json> {
-  const res = await fetch(url, { ...(revalidate > 0 ? { next: { revalidate } } : { cache: "no-store" as const }), headers: { accept: "application/json" } });
+  if (running >= 24) await new Promise<void>((go) => waiting.push(go));
+  else running++;
+  try {
+    return await loadJson(url, revalidate);
+  } finally {
+    const next = waiting.shift();
+    if (next) next(); else running--;
+  }
+}
+
+async function loadJson(url: string, revalidate: number): Promise<Json> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(9000), ...(revalidate > 0 ? { next: { revalidate } } : { cache: "no-store" as const }), headers: { accept: "application/json" } });
   if (!res.ok) throw new SourceError("ESPN", `HTTP ${res.status} dla ${url.replace(/\?.*/, "")}`);
   return res.json();
 }
@@ -526,6 +540,8 @@ const ZONE_PL: [RegExp, string][] = [
   [/round of 16/i, "Awans do 1/8 finału"],
   [/playoffs? - seeded/i, "Baraże (rozstawieni)"],
   [/playoffs? - unseeded/i, "Baraże (nierozstawieni)"],
+  [/mls cup.*wild card/i, "Play-off: dzika karta"],
+  [/mls cup/i, "Play-off MLS"],
   [/eliminated/i, "Odpada"],
   [/champions league.*(qual|play)/i, "Eliminacje Ligi Mistrzów"],
   [/europa league.*(qual|play)/i, "Eliminacje Ligi Europy"],
@@ -555,7 +571,7 @@ export function parseStandings(data: Json): StandingGroup[] {
         zone: desc ? { label: ZONE_PL.find(([re]) => re.test(desc))?.[1] ?? desc, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#8b96a3" } : null,
       };
     });
-    return { name: String(g.name ?? ""), rows: rows.sort((a, b) => a.rank - b.rank) };
+    return { name: String(g.name ?? "").replace("Eastern Conference", "Konferencja Wschodnia").replace("Western Conference", "Konferencja Zachodnia"), rows: rows.sort((a, b) => a.rank - b.rank) };
   }).filter((g) => g.rows.length);
 }
 

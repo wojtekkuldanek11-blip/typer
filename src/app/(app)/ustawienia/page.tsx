@@ -61,7 +61,10 @@ export default function SettingsPage() {
           <p className="mb-3 mt-1 text-xs text-mute">Mecze z tych rozgrywek pojawiają się w aplikacji.</p>
           {LEAGUE_GROUPS.map((group) => (
           <div key={group}>
-          {group !== "Ligi" ? <h3 className="mb-2 mt-5 text-sm font-semibold">{group}</h3> : null}
+          {(() => {
+            const ids = LEAGUES.filter((l) => leagueGroup(l.id) === group).map((l) => l.id), all = ids.every((id) => s.leagues.includes(id));
+            return <div className="mb-2 mt-5 flex items-center justify-between"><h3 className="text-sm font-semibold">{group}</h3><button type="button" className="min-h-[36px] px-2 text-xs font-semibold text-accent" onClick={() => setS({ ...s, leagues: all ? s.leagues.filter((x) => !ids.includes(x)) : [...new Set([...s.leagues, ...ids])] })}>{all ? "Wyłącz wszystkie" : "Włącz wszystkie"}</button></div>;
+          })()}
           <div className="grid gap-2 sm:grid-cols-2">
             {LEAGUES.filter((l) => leagueGroup(l.id) === group).map((l) => (
               <label key={l.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-line bg-panel2/40 px-3">

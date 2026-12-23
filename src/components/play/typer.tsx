@@ -5,7 +5,7 @@ import { Check, Target } from "lucide-react";
 import { Avatar, Place, Section } from "@/components/group-ui";
 import { Empty, ErrorBox, Flag, Skeleton, TeamLogo } from "@/components/ui";
 import { dayLabel, fmtTime, plural } from "@/lib/format";
-import { LEAGUES, LEAGUE_BY_ID } from "@/lib/leagues";
+import { LEAGUES, LEAGUE_BY_ID, LEAGUE_GROUPS, leagueGroup } from "@/lib/leagues";
 import type { RoundMatch, RoundView, TyperData } from "@/lib/play-types";
 import { usePlay } from "./use-play";
 
@@ -45,7 +45,7 @@ export function Typer({ group }: { group: string }) {
       <Section title="Nowa kolejka">
         <form className="card card-pad flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); act({ action: "round", league }, "Kolejka gotowa. Wpisz swoje wyniki!"); }}>
           <label className="flex-1"><span className="label">Mecze z</span>
-            <select className="field h-12" value={league} onChange={(e) => setLeague(e.target.value)}><option value="mix">Hity tygodnia z różnych lig</option>{LEAGUES.filter((l) => !l.superCup).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+            <select className="field h-12" value={league} onChange={(e) => setLeague(e.target.value)}><option value="mix">Hity tygodnia z różnych lig</option>{LEAGUE_GROUPS.filter((g) => g !== "Superpuchary").map((g) => <optgroup key={g} label={g}>{LEAGUES.filter((l) => leagueGroup(l.id) === g).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>)}</select>
           </label>
           <button className="btn-primary !min-h-[48px]" disabled={busy}><Target size={17} /> {busy ? "Wybieram mecze…" : "Utwórz kolejkę"}</button>
         </form>

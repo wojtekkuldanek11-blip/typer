@@ -54,7 +54,7 @@ export async function listEvents(view: View, settings: UserSettings, leagues?: s
 /** Rozgrywki, w których może zagrać ulubiona drużyna: jej liga, puchary jej kraju i puchary europejskie. */
 export function favLeagues(teams: Pick<FavTeam, "league">[]): string[] {
   const countries = new Set(teams.map((t) => LEAGUE_BY_ID[t.league]?.country));
-  return LEAGUES.filter((l) => l.id.startsWith("uefa.") || teams.some((t) => t.league === l.id) || (l.cup && countries.has(l.country))).map((l) => l.id);
+  return LEAGUES.filter((l) => l.group === "Reprezentacje" ? countries.has(l.country) : l.id.startsWith("uefa.") || teams.some((t) => t.league === l.id) || (l.cup && countries.has(l.country))).map((l) => l.id);
 }
 
 export type SearchHit = TeamRef & { next: MatchEvent | null };
