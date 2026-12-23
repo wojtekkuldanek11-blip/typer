@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html { background: #0e1114; }
+html { background: #0a0d10; }
 body { background: transparent; color: #edf1f5; min-height: 100vh; }
 /* Tło: delikatna poświata „świateł stadionu” i siatka linii boiska */
 body::before {
@@ -33,7 +33,14 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }
 :focus-visible { outline: 2px solid #76e11f; outline-offset: 2px; }
 
 @layer components {
-  .card { @apply rounded-xl border border-line bg-panel/90 backdrop-blur-[2px]; }
+  .card { @apply rounded-xl border border-line; background: linear-gradient(180deg, rgba(24,30,37,.94), rgba(16,21,26,.94)); box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 14px 34px -26px #000; }
+  /* Pismo nagłówków: pochylone jak w logo */
+  .display { font-family: Saira, Manrope, sans-serif; font-style: italic; font-weight: 800; letter-spacing: -.015em; line-height: 1.02; }
+  /* Ścięta plakietka jak z grafiki telewizyjnej */
+  .slab { clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+  .dock { @apply fixed inset-x-3 z-40 grid grid-cols-5 rounded-[24px] border border-white/10 bg-[#10151a]/85 p-1.5 backdrop-blur-xl; bottom: max(10px, env(safe-area-inset-bottom)); box-shadow: 0 18px 44px -12px #000, inset 0 1px 0 rgba(255,255,255,.07); }
+  .field { @apply w-full rounded-xl border border-line bg-ground/70 px-3 text-ink outline-none transition-[border-color,box-shadow] focus:border-accent/60 focus:shadow-[0_0_0_4px_#76e11f1f]; }
+  .score-in { @apply num h-12 w-12 rounded-xl border border-line bg-ground text-center text-2xl font-bold outline-none transition-[border-color,box-shadow] focus:border-accent/70 focus:shadow-[0_0_0_4px_#76e11f1f] disabled:opacity-60; }
   /* Karta reagująca na najechanie: lekko się unosi, ramka łapie zielony odcień */
   .card-hover { @apply transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-lift; }
   /* Kolejne elementy listy pojawiają się po sobie */
@@ -71,7 +78,8 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }
   .chip-on { @apply border-accent/50 bg-accent-soft text-accent shadow-[0_0_18px_-6px_#76e11f80] hover:border-accent/70 hover:text-accent; }
   .th { @apply px-3 py-2.5 text-left text-xs font-semibold text-mute; }
   .td { @apply border-t border-line px-3 py-2.5 text-sm; }
-  .section-title { @apply text-base font-bold tracking-tight; }
+  .section-title { @apply flex items-center text-[17px] font-extrabold tracking-tight; }
+  .section-title::before { content: ""; @apply mr-2.5 h-[15px] w-[5px] flex-none bg-accent; transform: skewX(-15deg); }
   .skeleton { @apply relative overflow-hidden rounded-lg bg-panel; }
   .skeleton::after { content: ""; @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/[0.04] to-transparent; }
 }

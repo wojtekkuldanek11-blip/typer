@@ -25,6 +25,11 @@ export default function Dashboard() {
 
   const cups = usePoll<EventsRes>("/api/events?view=cups", 300_000);
 
+  const favs = usePoll<EventsRes>(settings.favorites.length ? "/api/events?view=favorites" : null, settings.refreshSeconds * 1000);
+  // najpierw trwające, potem nadchodzące, na końcu wczorajsze wyniki
+  const rank = { in: 0, pre: 1, post: 2, void: 3 };
+  const favList = [...(favs.data?.events ?? [])].sort((a, b) => rank[a.state] - rank[b.state] || a.date.localeCompare(b.date)).slice(0, 6);
+
   const s = useMemo(() => summarize(bets ?? []), [bets]);
   const streak = useMemo(() => streaks(bets ?? []), [bets]);
   const wide = useWide();
@@ -43,6 +48,13 @@ export default function Dashboard() {
 
   return (
     <>
+      {settings.favorites.length ? (
+        <section className="mb-6">
+          <h2 className="section-title mb-3">Ulubione drużyny</h2>
+          {!favs.data ? <Skeleton rows={1} /> : favList.length ? <div className="card stagger overflow-hidden">{favList.map((e) => <MatchRow key={e.id} e={e} showLeague />)}</div>
+            : <p className="card px-5 py-4 text-sm text-mute">{settings.favorites.map((t) => t.name).slice(0, 4).join(", ")}: brak meczów w najbliższym tygodniu.</p>}
+        </section>
+      ) : null}
       <section className="grid gap-4 md:grid-cols-2">
         <div className="relative flex min-h-[250px] flex-col overflow-hidden rounded-2xl border border-line bg-panel">
           <span className="pointer-events-none absolute -left-24 -top-32 h-80 w-80 animate-drift rounded-full bg-accent/[0.14] blur-3xl" aria-hidden />

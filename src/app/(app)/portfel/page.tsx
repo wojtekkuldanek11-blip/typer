@@ -7,7 +7,7 @@ import { summarize } from "@/lib/analytics";
 import { Empty, Kpi, PageHeader, Skeleton, AnimatedNumber } from "@/components/ui";
 import { fmtDateTime, fmtMoney, fmtSigned } from "@/lib/format";
 
-const TYPE_PL: Record<string, string> = { deposit: "Doładowanie", withdraw: "Wypłata", stake: "Stawka kuponu", payout: "Wygrana", cashout: "Wykup kuponu", refund: "Zwrot", reset: "Reset konta", challenge: "Wpisowe (wyzwanie)", challenge_win: "Wygrane wyzwanie" };
+const TYPE_PL: Record<string, string> = { deposit: "Doładowanie", withdraw: "Wypłata", stake: "Stawka kuponu", payout: "Wygrana", cashout: "Wykup kuponu", refund: "Zwrot", reset: "Reset konta", challenge: "Wpisowe (wyzwanie)", challenge_win: "Wygrane wyzwanie", duel: "Pojedynek", duel_win: "Wygrany pojedynek" };
 
 export default function WalletPage() {
   const { balance, toast, refresh, bump } = useApp();
@@ -44,7 +44,7 @@ export default function WalletPage() {
           <div className="mt-2 text-sm text-mute">W grze: <span className="num text-ink">{fmtMoney(s.inPlay)}</span> · Zysk z typowania: <span className={`num ${s.profit >= 0 ? "text-win" : "text-loss"}`}>{fmtSigned(s.profit)}</span></div>
         </div>
         <div className="card card-pad">
-          <h2 className="mb-3 font-semibold">Dodaj lub odejmij środki</h2>
+          <h2 className="section-title mb-3 ">Dodaj lub odejmij środki</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label" htmlFor="w-amount">Kwota</label><input id="w-amount" inputMode="decimal" className="input num" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="np. 1000" /></div>
             <div><label className="label" htmlFor="w-note">Opis (opcjonalnie)</label><input id="w-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} /></div>

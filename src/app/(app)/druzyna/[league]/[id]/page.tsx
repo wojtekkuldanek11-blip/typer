@@ -4,6 +4,7 @@ import { use } from "react";
 import { ArrowLeft } from "lucide-react";
 import { asGame, GameLine, resOf, ResultBadge, StandingsTable } from "@/components/football";
 import { Empty, ErrorBox, Flag, Skeleton, Stat, TeamLogo, teamColor } from "@/components/ui";
+import { FavStar } from "@/components/search";
 import { dayLabel, fmtTime } from "@/lib/format";
 import { usePoll } from "@/lib/hooks";
 import { LEAGUE_BY_ID } from "@/lib/leagues";
@@ -36,8 +37,9 @@ export default function TeamPage({ params }: { params: Promise<{ league: string;
         <div className="relative flex items-center gap-5">
           <TeamLogo src={d.team.logo} size={84} className="drop-shadow-[0_6px_20px_rgba(0,0,0,.6)]" />
           <div className="min-w-0">
-            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight sm:text-[36px]">{d.team.name}</h1>
+            <h1 className="display pr-2 text-[32px] sm:text-[42px]">{d.team.name}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute"><Flag code={l?.flag} size={12} /> {l?.name}{d.row ? <span className="text-ink">{d.row.rank}. miejsce, {d.row.points} pkt</span> : null}</p>
+            <div className="mt-3"><FavStar label team={{ id: d.team.id, name: d.team.name, league, logo: d.team.logo }} /></div>
             <div className="mt-3 flex gap-1.5">{[...d.results.slice(0, 5)].reverse().map((e) => <ResultBadge key={e.id} r={resOf(e, id)} size={24} />)}</div>
           </div>
         </div>

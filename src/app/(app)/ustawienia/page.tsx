@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/providers";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, TeamLogo } from "@/components/ui";
+import { FavStar } from "@/components/search";
+import { playSound, unlockSound } from "@/lib/sound";
 import { PushSettings } from "@/components/push-settings";
 import { LEAGUES, LEAGUE_GROUPS, leagueGroup } from "@/lib/leagues";
 import { postJson, usePoll } from "@/lib/hooks";
@@ -50,7 +52,12 @@ export default function SettingsPage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <PushSettings s={s} setS={setS} />
         <section className="card card-pad">
-          <h2 className="font-semibold">Ligi i puchary</h2>
+          <h2 className="section-title">Ulubione drużyny</h2>
+          <p className="mb-3 mt-1 text-xs text-mute">Dodasz je gwiazdką w wyszukiwarce albo na stronie drużyny. Gwiazdka zapisuje się od razu.</p>
+          {settings.favorites.length ? <ul className="space-y-1">{settings.favorites.map((t) => <li key={t.id} className="flex items-center gap-3 rounded-xl bg-panel2/50 pl-3"><TeamLogo src={t.logo} size={26} /><span className="min-w-0 flex-1 truncate text-sm font-bold">{t.name}</span><FavStar team={t} /></li>)}</ul> : <p className="text-sm text-mute">Nie masz jeszcze ulubionych.</p>}
+        </section>
+        <section className="card card-pad">
+          <h2 className="section-title">Ligi i puchary</h2>
           <p className="mb-3 mt-1 text-xs text-mute">Mecze z tych rozgrywek pojawiają się w aplikacji.</p>
           {LEAGUE_GROUPS.map((group) => (
           <div key={group}>
@@ -69,7 +76,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="card card-pad">
-          <h2 className="font-semibold">Kursy z The Odds API</h2>
+          <h2 className="section-title">Kursy z The Odds API</h2>
           <p className="mb-3 mt-1 text-xs text-mute">
             Opcjonalne. Dla meczów, których nie wycenia DraftKings, aplikacja może pobrać prawdziwe kursy europejskich bukmacherów z The Odds API.
             Każde pobranie ligi kosztuje 2 kredyty (darmowy plan: 500/mies.). Kursy są trzymane w pamięci przez {st?.oddsApi.cacheMinutes ?? 360} min.
@@ -91,7 +98,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="card card-pad">
-          <h2 className="mb-3 font-semibold">Wyświetlanie</h2>
+          <h2 className="section-title mb-3 ">Wyświetlanie</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="s-refresh">Odświeżanie LIVE</label>
@@ -104,6 +111,11 @@ export default function SettingsPage() {
               <input id="s-start" inputMode="numeric" className="input num" value={s.startBalance} onChange={(e) => setS({ ...s, startBalance: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
             </div>
           </div>
+          <label className="mt-4 flex min-h-[52px] cursor-pointer items-center gap-3 border-b border-line pb-3">
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Dźwięki</span><span className="block text-xs text-mute">krótki sygnał przy golu i wygranym kuponie, gdy aplikacja jest otwarta</span></span>
+            <button type="button" className="chip" onClick={() => { unlockSound(); setTimeout(() => playSound("goal"), 60); }}>Posłuchaj</button>
+            <input type="checkbox" role="switch" className="switch" checked={s.sounds} onChange={(e) => setS({ ...s, sounds: e.target.checked })} />
+          </label>
           <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-3">
             <input type="checkbox" className="h-4 w-4 accent-[#76e11f]" checked={s.showDerived} onChange={(e) => setS({ ...s, showDerived: e.target.checked })} />
             <span className="text-sm">Pokazuj rynki z kursem wyliczonym (podwójna szansa, dokładny wynik, wynik 2. połowy…) – liczone z prawdziwych kursów bukmachera</span>
@@ -115,7 +127,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="card card-pad">
-          <h2 className="font-semibold">Podatki i marża – jak u bukmachera</h2>
+          <h2 className="section-title">Podatki i marża – jak u bukmachera</h2>
           <p className="mb-3 mt-1 text-xs text-mute">Domyślnie jak u legalnego bukmachera w Polsce: 12% podatku od gier potrącane od stawki oraz 10% podatku od całej wygranej, gdy jednorazowa wygrana przekracza 2280 zł. Zmiany dotyczą nowych kuponów.</p>
           <div className="mb-3 flex flex-wrap gap-2">
             <button className="chip" onClick={() => setS({ ...s, stakeTax: 0.12, winTaxRate: 0.1, winTaxThreshold: 2280 })}>Jak w Polsce</button>
@@ -135,7 +147,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="card card-pad">
-          <h2 className="mb-3 font-semibold">Rozliczanie i konto</h2>
+          <h2 className="section-title mb-3 ">Rozliczanie i konto</h2>
           <ul className="space-y-2 text-sm">
             <li>Rozliczanie przy otwartej aplikacji: <b className="text-win">co 45 s</b></li>
             <li>Rozliczanie w tle (cron): {st ? (!st.cron.configured ? <b className="text-warn">brak CRON_SECRET</b> : !st.cron.lastRun ? <b className="text-warn">jeszcze ani razu nie zadziałało</b> : <b className={Date.now() - Date.parse(st.cron.lastRun) < 15 * 60_000 ? "text-win" : "text-warn"}>ostatnio {ago(st.cron.lastRun)}</b>) : "…"}</li>

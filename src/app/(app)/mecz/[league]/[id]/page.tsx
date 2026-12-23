@@ -135,12 +135,12 @@ function Countdown({ iso }: { iso: string }) {
 function TeamBlock({ href, name, logo, form }: { href: string; name: string; logo: string | null; form?: string }) {
   return (
     <Link href={href} className="group flex min-w-0 animate-rise flex-col items-center gap-2.5 text-center">
-      <TeamLogo src={logo} size={64} className="drop-shadow-[0_4px_16px_rgba(0,0,0,.5)] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110" />
+      <TeamLogo src={logo} size={76} className="drop-shadow-[0_4px_16px_rgba(0,0,0,.5)] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-110" />
       <div className="w-full text-sm font-extrabold leading-tight group-hover:text-accent sm:text-lg">{name}</div>
       {form ? (
-        <div className="flex gap-1">
+        <div className="flex gap-0.5 sm:gap-1">
           {form.split("").slice(-5).map((r, i) => (
-            <span key={i} title={r === "W" ? "Zwycięstwo" : r === "L" ? "Porażka" : "Remis"} className={`grid h-5 w-5 place-items-center rounded text-[10px] font-extrabold ${r === "W" ? "bg-win text-accent-ink" : r === "L" ? "bg-loss text-white" : "bg-[#3a434e] text-ink"}`}>
+            <span key={i} title={r === "W" ? "Zwycięstwo" : r === "L" ? "Porażka" : "Remis"} className={`grid h-[17px] w-[17px] place-items-center rounded text-[9px] font-extrabold sm:h-5 sm:w-5 sm:text-[10px] ${r === "W" ? "bg-win text-accent-ink" : r === "L" ? "bg-loss text-white" : "bg-[#3a434e] text-ink"}`}>
               {r === "W" ? "Z" : r === "L" ? "P" : "R"}
             </span>
           ))}
@@ -192,7 +192,7 @@ function Markets({ b }: { b: Bundle }) {
             ) : null}
             <div className={`grid gap-2 p-3 ${player ? "max-h-[420px] grid-cols-[repeat(auto-fill,minmax(170px,1fr))] overflow-y-auto" : m.code === "CS" ? "grid-cols-[repeat(auto-fill,minmax(84px,1fr))]" : m.outcomes.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
               {outs.map((o) => (
-                <OddsButton key={o.pick} label={o.label} odds={o.odds} item={slipItem(e, m.key, m.label, o.pick, o.label, o.odds, m.source)} />
+                <OddsButton key={o.pick} label={o.label} odds={o.odds} open={o.open} item={slipItem(e, m.key, m.label, o.pick, o.label, o.odds, m.source)} />
               ))}
               {!outs.length ? <p className="col-span-full py-3 text-center text-xs text-mute">Brak pozycji dla filtra.</p> : null}
             </div>

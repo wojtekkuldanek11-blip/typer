@@ -27,7 +27,7 @@ export default function LivePage() {
         <div className="stagger grid gap-3 md:grid-cols-2">{live.data.events.map((e) => <LiveCard key={e.id} e={e} />)}</div>
       ) : <Empty>Teraz nie trwa żaden mecz z wybranych lig.</Empty>}
 
-      <h2 className="mb-3 mt-8 text-lg font-semibold">Zakończone dziś</h2>
+      <h2 className="section-title mb-3 mt-8 ">Zakończone dziś</h2>
       {done.loading && !done.data ? <Skeleton rows={2} /> : todayDone.length ? (
         <div className="stagger grid gap-3 md:grid-cols-2">{todayDone.map((e) => <LiveCard key={e.id} e={e} />)}</div>
       ) : <Empty>Brak zakończonych meczów z ostatnich godzin.</Empty>}

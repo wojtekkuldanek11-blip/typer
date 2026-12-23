@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useBets, useTx } from "@/lib/useData";
 import { balanceSeries, groupProfit, MARKET_GROUP, profitByDay, profitByOdds, profitCalendar, profitOf, splitProfit, streaks, summarize } from "@/lib/analytics";
-import { ProfitCalendar, SplitTable, StreakCard } from "@/components/stats-ui";
+import { Insights, ProfitCalendar, SplitTable, StreakCard } from "@/components/stats-ui";
 import { BalanceChart, ProfitBars, ProfitList } from "@/components/charts";
 import { Empty, Kpi, PageHeader, Skeleton, Tabs } from "@/components/ui";
 import { fmtPct, fmtDateTime, fmtMoney, fmtOdds, fmtSigned } from "@/lib/format";
@@ -25,7 +25,7 @@ export default function StatsPage() {
   const byOdds = useMemo(() => profitByOdds(inPeriod), [inPeriod]);
   const calendar = useMemo(() => profitCalendar(bets ?? [], 26), [bets]);
   const streak = useMemo(() => streaks(bets ?? []), [bets]);
-  const byKind = useMemo(() => groupProfit(inPeriod, (b) => [b.kind === "acca" ? "Kupony AKO" : "Pojedyncze"]), [inPeriod]);
+  const byKind = useMemo(() => groupProfit(inPeriod, (b) => [b.kind === "system" ? "Systemowe" : b.kind === "acca" ? "Kupony AKO" : "Pojedyncze"]), [inPeriod]);
   const bestTips = useMemo(
     () => inPeriod.flatMap((b) => b.bet_selections.filter((x) => x.status === "won").map((x) => ({ ...x, placed: b.placed_at }))).sort((a, b) => b.odds - a.odds).slice(0, 8),
     [inPeriod],
@@ -49,9 +49,11 @@ export default function StatsPage() {
         <Kpi label="Średni kurs" value={fmtOdds(s.avgOdds)} />
       </section>
 
+      <Insights bets={inPeriod} />
+
       <section className="mt-4 grid gap-4 xl:grid-cols-2">
-        <div className="card card-pad"><h2 className="mb-3 font-semibold">Saldo</h2><BalanceChart data={series} /></div>
-        <div className="card card-pad"><h2 className="mb-3 font-semibold">Zysk dzienny</h2><ProfitBars data={daily} /></div>
+        <div className="card card-pad"><h2 className="section-title mb-3 ">Saldo</h2><BalanceChart data={series} /></div>
+        <div className="card card-pad"><h2 className="section-title mb-3 ">Zysk dzienny</h2><ProfitBars data={daily} /></div>
       </section>
 
       <section className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -89,7 +91,7 @@ export default function StatsPage() {
             <table className="w-full"><tbody>
               {biggest.map((b) => (
                 <tr key={b.id}>
-                  <td className="td"><div className="font-medium">{b.kind === "acca" ? `AKO · ${b.bet_selections.length}` : b.bet_selections[0]?.pick_label}</div><div className="text-xs text-mute">{fmtDateTime(b.placed_at)} · kurs {fmtOdds(b.total_odds)} · stawka {fmtMoney(b.stake)}</div></td>
+                  <td className="td"><div className="font-medium">{b.kind !== "single" ? `${b.kind === "system" ? "System" : "AKO"} · ${b.bet_selections.length}` : b.bet_selections[0]?.pick_label}</div><div className="text-xs text-mute">{fmtDateTime(b.placed_at)} · kurs {fmtOdds(b.total_odds)} · stawka {fmtMoney(b.stake)}</div></td>
                   <td className="td num text-right font-semibold text-win">+{fmtMoney(profitOf(b))}</td>
                 </tr>
               ))}

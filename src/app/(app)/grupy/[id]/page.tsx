@@ -1,28 +1,41 @@
 "use client";
 import Link from "next/link";
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronRight, Copy, LogOut, Share2, Swords, Trophy } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { BetCard } from "@/components/bet-card";
 import { Empty, ErrorBox, Freshness, Skeleton, Tabs } from "@/components/ui";
-import { Avatar, Form, Place, Section, timeLeft } from "@/components/group-ui";
+import { Avatar, AvatarCtx, Form, Place, Section, timeLeft } from "@/components/group-ui";
+import { Pools, Season } from "@/components/play/season";
+import { Typer } from "@/components/play/typer";
+import { Duels, Shared } from "@/components/play/games";
+import { BetSocial, Chat } from "@/components/play/social";
+import { usePlay } from "@/components/play/use-play";
+import type { Social } from "@/lib/play-types";
 import { fmtDateTime, fmtMoney, fmtSigned } from "@/lib/format";
 import { BRAND } from "@/lib/brand";
 import { postJson, usePoll } from "@/lib/hooks";
 import type { ChallengeView, GroupDetail, Period } from "@/lib/group-types";
 import type { MatchEvent } from "@/lib/types";
 
-type Tab = "tabela" | "wyzwania" | "aktywnosc";
+type Tab = "tabela" | "sezon" | "typer" | "pojedynki" | "wspolny" | "czat" | "kupony" | "wyzwania" | "sezonowe";
+const TABS: Tab[] = ["tabela", "sezon", "typer", "pojedynki", "wspolny", "czat", "kupony", "wyzwania", "sezonowe"];
 
 export default function GroupPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { toast, refresh } = useApp();
   const [period, setPeriod] = useState<Period>("all");
-  const [tab, setTab] = useState<Tab>("tabela");
+  const [tab, setTabState] = useState<Tab>("tabela");
+  // zakładka jest w adresie, więc powiadomienie otwiera od razu właściwą
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get("tab") as Tab;
+    if (TABS.includes(t)) setTabState(t);
+  }, []);
+  const setTab = (t: Tab) => { setTabState(t); window.history.replaceState(null, "", `/grupy/${id}${t === "tabela" ? "" : `?tab=${t}`}`); };
   const g = usePoll<GroupDetail>(`/api/groups/${id}?period=${period}`, 60_000);
-  const live = usePoll<{ events: MatchEvent[] }>(tab === "aktywnosc" ? "/api/events?view=live" : null, 30_000);
+  const live = usePoll<{ events: MatchEvent[] }>(tab === "kupony" ? "/api/events?view=live" : null, 30_000);
   const liveMap = useMemo(() => new Map((live.data?.events ?? []).map((e) => [e.id, e])), [live.data]);
   const [copied, setCopied] = useState(false);
 
@@ -56,7 +69,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
   const open = d.challenges.filter((c) => c.status === "open");
 
   return (
-    <>
+    <AvatarCtx.Provider value={new Map(d.table.map((m) => [m.nick, m.avatar]))}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <BackLink />
         <Freshness updatedAt={g.updatedAt} error={g.error} loading={g.loading} onReload={g.reload} />
@@ -64,15 +77,15 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
 
       <header className="card relative overflow-hidden p-5">
         <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-accent/10 blur-3xl" aria-hidden />
-        <div className="relative flex flex-wrap items-center gap-4">
-          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-            <h1 className="truncate text-[26px] font-extrabold leading-tight tracking-tight sm:text-[30px]">{d.name}</h1>
+        <div className="relative flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate display pr-2 text-[32px] sm:text-[42px]">{d.name}</h1>
             <div className="mt-2 flex -space-x-2">
               {d.table.slice(0, 8).map((m) => <span key={m.userId} className="rounded-full ring-2 ring-panel" title={m.nick}><Avatar nick={m.nick} size={30} /></span>)}
               <span className="self-center whitespace-nowrap pl-4 text-sm text-mute">{d.table.length} {d.table.length === 1 ? "osoba" : d.table.length < 5 ? "osoby" : "osób"}</span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-none flex-col items-stretch gap-2 sm:flex-row sm:items-center">
             <div className="rounded-lg border border-line bg-ground px-3 py-1.5 text-center">
               <div className="text-[10px] font-semibold text-mute">Kod zaproszenia</div>
               <div className="num text-xl font-bold tracking-[0.2em]">{d.code}</div>
@@ -85,34 +98,51 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
       <div className="mt-5">
         <Tabs value={tab} onChange={setTab} items={[
           { id: "tabela", label: "Tabela" },
+          { id: "sezon", label: "Sezon" },
+          { id: "typer", label: "Typer" },
+          { id: "pojedynki", label: "Pojedynki" },
+          { id: "wspolny", label: "Wspólny kupon" },
+          { id: "czat", label: "Czat" },
+          { id: "kupony", label: "Kupony" },
           { id: "wyzwania", label: <span className="flex items-center gap-1.5">Wyzwania {open.length ? <span className="num rounded bg-accent/20 px-1.5 text-xs text-accent">{open.length}</span> : null}</span> },
-          { id: "aktywnosc", label: "Kupony znajomych" },
+          { id: "sezonowe", label: "Typy sezonu" },
         ]} />
       </div>
 
       {tab === "tabela" ? <Table d={d} period={period} setPeriod={setPeriod} groupId={id} /> : null}
       {tab === "wyzwania" ? <Challenges d={d} post={post} /> : null}
-      {tab === "aktywnosc" ? (
-        <Section title="Ostatnie kupony w grupie">
-          {d.activity.length ? (
-            <div className="grid gap-4 2xl:grid-cols-2">
-              {d.activity.map((b) => (
-                <div key={b.id}>
-                  <Link href={`/grupy/${id}/gracz/${b.user_id}`} className="mb-1.5 flex items-center gap-2 text-sm font-bold hover:text-accent">
-                    <Avatar nick={b.nick} size={22} /> {b.nick}
-                  </Link>
-                  <BetCard bet={b} live={liveMap} readOnly />
-                </div>
-              ))}
-            </div>
-          ) : <Empty>Nikt jeszcze nie postawił kuponu.</Empty>}
-        </Section>
-      ) : null}
+      {tab === "sezon" ? <Season group={id} /> : null}
+      {tab === "typer" ? <Typer group={id} /> : null}
+      {tab === "pojedynki" ? <Duels group={id} /> : null}
+      {tab === "wspolny" ? <Shared group={id} /> : null}
+      {tab === "czat" ? <Chat group={id} owner={d.isOwner} /> : null}
+      {tab === "sezonowe" ? <Pools group={id} /> : null}
+      {tab === "kupony" ? <Activity d={d} live={liveMap} /> : null}
 
       <div className="mt-10 border-t border-line pt-4">
         <button className="flex items-center gap-2 text-sm font-semibold text-mute hover:text-loss" onClick={leave}><LogOut size={15} /> Wyjdź z grupy</button>
       </div>
-    </>
+    </AvatarCtx.Provider>
+  );
+}
+
+/** Kupony wszystkich z grupy, z reakcjami i komentarzami. */
+function Activity({ d, live }: { d: GroupDetail; live: Map<string, MatchEvent> }) {
+  const social = usePlay<Social>(d.id, "social", 20_000);
+  return (
+    <Section title="Ostatnie kupony w grupie">
+      {d.activity.length ? (
+        <div className="grid items-start gap-x-4 gap-y-6 2xl:grid-cols-2">
+          {d.activity.map((b) => (
+            <div key={b.id}>
+              <Link href={`/grupy/${d.id}/gracz/${b.user_id}`} className="mb-2 flex items-center gap-2 text-sm font-bold hover:text-accent"><Avatar nick={b.nick} size={26} /> {b.nick}</Link>
+              <BetCard bet={b} live={live} readOnly />
+              <BetSocial bet={b.id} data={social.data} act={social.act} owner={d.isOwner} />
+            </div>
+          ))}
+        </div>
+      ) : <Empty>Nikt jeszcze nie postawił kuponu.</Empty>}
+    </Section>
   );
 }
 
