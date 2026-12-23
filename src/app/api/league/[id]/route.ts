@@ -1,18 +1,21 @@
 import { NextResponse } from "next/server";
 import { jsonError, requireUser } from "@/lib/api";
-import { eventsForDays, leagueCalendar, leagueLogo, standings } from "@/lib/espn";
+import { eventsForDays, leagueCalendar, leaders, leagueLogo, standings } from "@/lib/espn";
 import { LEAGUE_BY_ID } from "@/lib/leagues";
 import { attachOddsApi } from "@/lib/service";
 import { dayKeyFromIso, dayRange } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireUser();
   if ("response" in auth) return auth.response;
   const { id } = await ctx.params;
   const l = LEAGUE_BY_ID[id];
   if (!l) return jsonError(404, "Nieznana liga");
+  if (new URL(req.url).searchParams.get("part") === "strzelcy") {
+    try { return NextResponse.json(await leaders(id)); } catch (err) { return jsonError(502, `ESPN nie podaje teraz strzelców: ${(err as Error).message}`); }
+  }
   const errors: string[] = [];
   const today = dayKeyFromIso(new Date().toISOString());
   const cal = await leagueCalendar(id).catch(() => null);
