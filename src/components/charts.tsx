@@ -10,8 +10,8 @@ const tip = {
   itemStyle: { color: "#edf1f5", fontWeight: 700 },
 };
 
-export function BalanceChart({ data, height = 240, mini }: { data: { t: number; saldo: number }[]; height?: number; mini?: boolean }) {
-  if (data.length < 2) return <ChartEmpty height={height} text="Wykres salda pojawi się po pierwszych operacjach." />;
+export function BalanceChart({ data, height = 240, mini, label = "Saldo" }: { data: { t: number; saldo: number }[]; height?: number; mini?: boolean; label?: string }) {
+  if (data.length < 2) return <ChartEmpty height={height} text={label === "Saldo" ? "Wykres salda pojawi się po pierwszych operacjach." : "Wykres pojawi się po dwóch rozliczonych kuponach."} />;
   return (
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -28,7 +28,7 @@ export function BalanceChart({ data, height = 240, mini }: { data: { t: number; 
         <XAxis hide={mini} dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tick={AXIS} tickLine={false} axisLine={false}
           tickFormatter={(t) => new Date(t).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit" })} minTickGap={40} />
         <YAxis hide={mini} tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmtMoney0(v)} domain={["auto", "auto"]} />
-        <Tooltip {...tip} cursor={{ stroke: "#76e11f", strokeOpacity: 0.35, strokeDasharray: "4 4" }} labelFormatter={(t) => new Date(Number(t)).toLocaleString("pl-PL")} formatter={(v) => [fmtMoney(Number(v)), "Saldo"]} />
+        <Tooltip {...tip} cursor={{ stroke: "#76e11f", strokeOpacity: 0.35, strokeDasharray: "4 4" }} labelFormatter={(t) => new Date(Number(t)).toLocaleString("pl-PL")} formatter={(v) => [fmtMoney(Number(v)), label]} />
         <Area type="monotone" dataKey="saldo" stroke="#76e11f" strokeWidth={2.5} fill="url(#g-saldo)" filter="url(#g-glow)" animationDuration={1100} animationEasing="ease-out"
           activeDot={{ r: 5, fill: "#76e11f", stroke: "#0e1114", strokeWidth: 3 }} />
       </AreaChart>

@@ -1,18 +1,23 @@
 "use client";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+
+/** nick → awatar, żeby nie przekazywać go przez każdy komponent grupy */
+export const AvatarCtx = createContext<Map<string, string | null>>(new Map());
 
 /** Kółko z inicjałami – kolor stały dla danego nicku. */
-export function Avatar({ nick, size = 36, ring }: { nick: string; size?: number; ring?: boolean }) {
+export function Avatar({ nick, size = 36, ring, avatar }: { nick: string; size?: number; ring?: boolean; avatar?: string | null }) {
+  const ctx = useContext(AvatarCtx);
+  const [emoji, hue] = (avatar ?? ctx.get(nick) ?? "").split("|");
   let h = 0;
   for (const ch of nick) h = (h * 31 + ch.charCodeAt(0)) % 360;
   const initials = nick.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
   return (
     <span
       className={`inline-grid shrink-0 place-items-center rounded-full font-extrabold text-white ${ring ? "ring-2 ring-accent ring-offset-2 ring-offset-panel" : ""}`}
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `hsl(${h} 45% 38%)` }}
+      style={{ width: size, height: size, fontSize: size * (emoji ? 0.54 : 0.38), background: `linear-gradient(145deg, hsl(${hue || h} 58% 46%), hsl(${hue || h} 60% 26%))` }}
       aria-hidden
     >
-      {initials}
+      {emoji || initials}
     </span>
   );
 }

@@ -23,9 +23,9 @@ export function Featured({ e }: { e: MatchEvent | null }) {
         </div>
       </Link>
       <div className="relative grid grid-cols-3 gap-2 px-5 pb-5">
-        <OddsButton label="1" odds={o.home} item={item("1", e.home.name, o.home)} />
-        <OddsButton label="X" odds={o.draw} item={item("X", "Remis", o.draw)} />
-        <OddsButton label="2" odds={o.away} item={item("2", e.away.name, o.away)} />
+        <OddsButton label="1" odds={o.home} open={o.open?.home} item={item("1", e.home.name, o.home)} />
+        <OddsButton label="X" odds={o.draw} open={o.open?.draw} item={item("X", "Remis", o.draw)} />
+        <OddsButton label="2" odds={o.away} open={o.open?.away} item={item("2", e.away.name, o.away)} />
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
-import { Flame, Snowflake } from "lucide-react";
+import { Flame, Lightbulb, Snowflake, TrendingDown, TrendingUp } from "lucide-react";
+import { insights } from "@/lib/play-logic";
+import type { BetRow } from "@/lib/db-types";
 import type { profitCalendar, SplitRow, Streaks } from "@/lib/analytics";
 import { fmtSigned, plural } from "@/lib/format";
 
@@ -88,6 +90,24 @@ export function SplitTable({ title, rows, label }: { title: string; rows: SplitR
           })}
         </ul>
       ) : <p className="border-t border-line px-4 py-8 text-center text-sm text-mute">Brak rozliczonych kuponów w tym okresie.</p>}
+    </section>
+  );
+}
+
+/** Mocne i słabe strony zdaniami. */
+export function Insights({ bets }: { bets: BetRow[] }) {
+  const list = insights(bets, fmtSigned);
+  return (
+    <section className="card card-pad mt-4">
+      <h2 className="section-title mb-3">Twoje mocne strony</h2>
+      {list.length ? (
+        <ul className="grid gap-2 md:grid-cols-2">
+          {list.map((x) => {
+            const Icon = x.tone === "good" ? TrendingUp : x.tone === "bad" ? TrendingDown : Lightbulb;
+            return <li key={x.text} className={`flex gap-3 rounded-xl p-3.5 text-[15px] font-semibold leading-snug ${x.tone === "good" ? "bg-win/[0.08]" : x.tone === "bad" ? "bg-loss/[0.08]" : "bg-panel2/60"}`}><Icon size={19} className={`mt-0.5 flex-none ${x.tone === "good" ? "text-win" : x.tone === "bad" ? "text-loss" : "text-warn"}`} />{x.text}</li>;
+          })}
+        </ul>
+      ) : <p className="text-sm text-mute">Pojawią się po co najmniej 5 rozliczonych typach jednego rodzaju. Z mniejszej liczby nic by nie wynikało.</p>}
     </section>
   );
 }

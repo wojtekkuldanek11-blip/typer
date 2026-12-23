@@ -55,7 +55,7 @@ export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNo
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-[26px] font-extrabold leading-tight tracking-tight sm:text-[30px]">{title}</h1>
+        <h1 className="display text-[34px] sm:text-[44px]">{title}</h1>
         {sub ? <p className="mt-1 text-sm text-mute">{sub}</p> : null}
       </div>
       {right}
@@ -186,13 +186,17 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
     const el = wrap.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-    if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth });
+    if (el && wrap.current) {
+      setBar({ left: el.offsetLeft, width: el.offsetWidth });
+      // wybrana zakładka zawsze widoczna, także na wąskim ekranie
+      wrap.current.scrollTo({ left: el.offsetLeft - (wrap.current.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+    }
     const onResize = () => { const b = wrap.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]'); if (b) setBar({ left: b.offsetLeft, width: b.offsetWidth }); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [value, items.length]);
   return (
-    <div ref={wrap} className="relative flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+    <div ref={wrap} className="no-bar relative flex gap-1 overflow-x-auto border-b border-line" role="tablist">
       {items.map((it) => (
         <button
           key={it.id}
@@ -206,7 +210,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
       ))}
       {bar ? (
         <span
-          className="pointer-events-none absolute bottom-0 h-[2px] rounded-full bg-accent shadow-[0_0_12px_#76e11f] transition-[left,width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
+          className="pointer-events-none absolute bottom-0 h-[3px] -skew-x-[30deg] bg-accent shadow-[0_0_14px_#76e11f] transition-[left,width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
           style={{ left: bar.left, width: bar.width }}
           aria-hidden
         />

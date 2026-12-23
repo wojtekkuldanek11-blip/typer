@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import type { MatchEvent } from "@/lib/types";
 import { fmtOdds, fmtTime } from "@/lib/format";
-import { LeagueBadge, LivePill, TeamLogo } from "./ui";
+import { LeagueBadge, LivePill, TeamLogo, teamColor } from "./ui";
 import { useSlip, type SlipItem } from "./providers";
 
 export function matchHref(e: { league: string; id: string }) {
@@ -36,26 +36,28 @@ function useOddsMove(odds: number | null | undefined) {
   return move;
 }
 
-export function OddsButton({ label, odds, item, disabled, wide }: { label: string; odds: number | null | undefined; item: SlipItem | null; disabled?: boolean; wide?: boolean }) {
+export function OddsButton({ label, odds, item, disabled, wide, open }: { label: string; odds: number | null | undefined; item: SlipItem | null; disabled?: boolean; wide?: boolean; /** kurs otwarcia */ open?: number | null }) {
   const slip = useSlip();
   const on = item ? slip.has(item.key) : false;
   const off = disabled || !item || !odds;
   const move = useOddsMove(odds);
+  // zmiana od otwarcia; drobne wahania poniżej 2% pomijamy
+  const trend = open && odds && Math.abs(odds / open - 1) >= 0.02 ? (odds > open ? "up" : "down") : null;
   return (
     <button
       key={move ? `m${move.n}` : "s"}
       disabled={off}
       aria-pressed={on}
       onClick={() => item && slip.toggle(item)}
-      title={move ? (move.dir === "up" ? "Kurs wzrósł" : "Kurs spadł") : undefined}
-      className={`group relative flex min-h-[44px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg px-2.5 text-left transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
-        on ? "animate-pop bg-accent text-accent-ink shadow-glow" : "bg-panel2 hover:-translate-y-px hover:bg-[#232a33] hover:shadow-[inset_0_0_0_1px_#76e11f66]"
+      title={trend ? `${trend === "up" ? "Kurs wzrósł" : "Kurs spadł"} od otwarcia (było ${fmtOdds(open)})` : move ? (move.dir === "up" ? "Kurs wzrósł" : "Kurs spadł") : undefined}
+      className={`group relative flex min-h-[44px] min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[11px] px-2.5 text-left transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
+        on ? "animate-pop bg-accent text-accent-ink shadow-glow" : "bg-gradient-to-b from-[#222a33] to-[#191f26] shadow-[inset_0_1px_0_rgba(255,255,255,.05)] hover:-translate-y-px hover:bg-[#232a33] hover:shadow-[inset_0_0_0_1px_#76e11f66]"
       } ${move && !on ? (move.dir === "up" ? "animate-oddsUp" : "animate-oddsDown") : ""} ${wide ? "" : "sm:flex-col sm:items-center sm:justify-center sm:gap-0"} disabled:cursor-default disabled:opacity-35 disabled:hover:translate-y-0 disabled:hover:bg-panel2 disabled:hover:shadow-none`}
     >
       <span className={`min-w-0 truncate text-[11px] font-semibold ${on ? "text-accent-ink/75" : "text-mute group-hover:text-ink/80"}`}>{label}</span>
       <span className="num flex items-center gap-0.5 text-[17px] font-semibold leading-none">
-        {move && !on ? <span className={`text-[10px] ${move.dir === "up" ? "text-win" : "text-loss"}`} aria-hidden>{move.dir === "up" ? "▲" : "▼"}</span> : null}
         {fmtOdds(odds ?? null)}
+        {(move?.dir ?? trend) ? <span className={`ml-0.5 text-[9px] leading-none ${on ? "text-accent-ink/70" : (move?.dir ?? trend) === "up" ? "text-win" : "text-loss"}`} aria-label={(move?.dir ?? trend) === "up" ? "wzrósł" : "spadł"}>{(move?.dir ?? trend) === "up" ? "▲" : "▼"}</span> : null}
       </span>
     </button>
   );
@@ -95,7 +97,8 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
   const done = e.state === "post";
   return (
     <div className={`group/row relative grid grid-cols-[58px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-t border-line/70 px-3 py-3 transition-colors duration-200 first:border-t-0 hover:bg-white/[0.025] sm:grid-cols-[64px_minmax(0,1fr)_240px_20px] sm:px-4 ${e.state === "in" ? "bg-live/[0.035]" : ""}`}>
-      <span className="pointer-events-none absolute inset-y-2 left-0 w-[2px] origin-center scale-y-0 rounded-r bg-accent transition-transform duration-200 group-hover/row:scale-y-100" aria-hidden />
+      {/* barwy obu klubów na krawędzi */}
+      <span className="pointer-events-none absolute inset-y-3 left-0 w-[3px] rounded-r opacity-60 transition-all duration-200 group-hover/row:inset-y-1.5 group-hover/row:opacity-100" style={{ background: `linear-gradient(${teamColor(e.home.color)} 50%, ${teamColor(e.away.color)} 50%)` }} aria-hidden />
       <div className="flex justify-center"><StatusCell e={e} day={showLeague} /></div>
       <Link href={matchHref(e)} className="min-w-0 space-y-1.5 transition-transform duration-200 group-hover/row:translate-x-0.5">
         {showLeague ? <div className="mb-0.5"><LeagueBadge league={e.league} logo={e.leagueLogo} round={e.round} size="sm" /></div> : null}
@@ -105,9 +108,9 @@ export function MatchRow({ e, showLeague }: { e: MatchEvent; showLeague?: boolea
       <div className="col-span-2 grid grid-cols-3 gap-1.5 sm:col-span-1">
         {e.state === "in" && e.liveClosed !== undefined ? <LiveOdds e={e} /> : pre || o?.home ? (
           <>
-            <OddsButton label="1" odds={o?.home} disabled={!pre} item={pre && o?.home ? slipItem(e, "1X2", "Wynik meczu (90 min)", "1", e.home.name, o.home, src) : null} />
-            <OddsButton label="X" odds={o?.draw} disabled={!pre} item={pre && o?.draw ? slipItem(e, "1X2", "Wynik meczu (90 min)", "X", "Remis", o.draw, src) : null} />
-            <OddsButton label="2" odds={o?.away} disabled={!pre} item={pre && o?.away ? slipItem(e, "1X2", "Wynik meczu (90 min)", "2", e.away.name, o.away, src) : null} />
+            <OddsButton label="1" odds={o?.home} open={pre ? o?.open?.home : null} disabled={!pre} item={pre && o?.home ? slipItem(e, "1X2", "Wynik meczu (90 min)", "1", e.home.name, o.home, src) : null} />
+            <OddsButton label="X" odds={o?.draw} open={pre ? o?.open?.draw : null} disabled={!pre} item={pre && o?.draw ? slipItem(e, "1X2", "Wynik meczu (90 min)", "X", "Remis", o.draw, src) : null} />
+            <OddsButton label="2" odds={o?.away} open={pre ? o?.open?.away : null} disabled={!pre} item={pre && o?.away ? slipItem(e, "1X2", "Wynik meczu (90 min)", "2", e.away.name, o.away, src) : null} />
           </>
         ) : <span className="col-span-3 hidden text-center text-xs text-mute sm:block">Brak kursów</span>}
       </div>

@@ -9,8 +9,9 @@ type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on"
 const KINDS: [NotifyKind, string, string][] = [
   ["goals", "Gole", "gdy padnie gol w meczu z Twojego kuponu"],
   ["results", "Wyniki kuponów", "gdy kupon wygra, przegra albo dostaniesz zwrot"],
-  ["friends", "Kupony znajomych", "gdy ktoś z Twojej grupy postawi kupon"],
-  ["challenges", "Wyzwania", "godzinę przed końcem wyzwania"],
+  ["favorites", "Ulubione drużyny", "początek meczu, gole i wynik końcowy"],
+  ["friends", "Znajomi i czat", "nowe kupony w grupie, wiadomości i komentarze"],
+  ["challenges", "Zabawy w grupie", "pojedynki, typer, wspólne kupony i wyzwania"],
 ];
 
 const keyBytes = (s: string) => Uint8Array.from(atob((s + "=".repeat((4 - (s.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -74,7 +75,7 @@ export function PushSettings({ s, setS }: { s: UserSettings; setS: (f: (x: UserS
       <div className="flex items-start gap-3">
         <span className={`grid h-10 w-10 flex-none place-items-center rounded-xl ${state === "on" ? "bg-accent text-accent-ink" : "bg-panel2 text-mute"}`}><BellRing size={19} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Powiadomienia na telefon</h2>
+          <h2 className="section-title">Powiadomienia na telefon</h2>
           <p className="mt-0.5 text-xs text-mute">{state === "on" ? "Włączone na tym urządzeniu." : info[state] ?? "Włącz je osobno na każdym telefonie lub komputerze."}</p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Banknote, Check, Minus, Share2, Undo2, X } from "lucide-react";
+import { Banknote, Check, Minus, NotebookPen, Share2, Undo2, X } from "lucide-react";
 import type { BetRow, SelectionRow } from "@/lib/db-types";
 import type { MatchEvent } from "@/lib/types";
 import { dayLabel, fmtDateTime, fmtMoney, fmtOdds, fmtTime } from "@/lib/format";
@@ -41,7 +41,7 @@ export function BetCard({ bet, live, readOnly, cash, onChanged }: { bet: BetRow;
   const [confirm, setConfirm] = useState(false);
   const [share, setShare] = useState(false);
   const pending = bet.status === "pending";
-  const canCancel = !readOnly && pending && bet.bet_selections.every((s) => Date.parse(s.kickoff) > Date.now());
+  const canCancel = !readOnly && pending && !bet.shared_id && bet.bet_selections.every((s) => Date.parse(s.kickoff) > Date.now());
   const net = pending ? 0 : bet.payout - bet.stake;
   const sameGame = new Set(bet.bet_selections.map((x) => x.event_id)).size < bet.bet_selections.length;
   useEffect(() => { if (!cash?.available) setConfirm(false); }, [cash?.available]);
@@ -69,6 +69,7 @@ export function BetCard({ bet, live, readOnly, cash, onChanged }: { bet: BetRow;
     await done(`Kupon wykupiony: ${fmtMoney(res.data.amount)}`);
   };
 
+  const partial = bet.kind === "system" && bet.status === "won" && bet.bet_selections.some((s) => s.status === "lost");
   return (
     <article className={`ticket relative overflow-hidden rounded-2xl border bg-panel transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lift ${bet.status === "won" ? "border-win/40" : "border-line hover:border-[#36404c]"}`}>
       <span className={`absolute inset-x-0 top-0 h-[3px] ${STRIPE[bet.status]}`} aria-hidden />
@@ -76,7 +77,7 @@ export function BetCard({ bet, live, readOnly, cash, onChanged }: { bet: BetRow;
       <header className="relative flex items-center justify-between gap-2 px-4 pb-2 pt-4">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mute">
           <StatusBadge status={bet.status} />
-          <span className="font-bold text-ink">{bet.kind === "acca" ? `${sameGame ? "Kreator" : "AKO"}, ${bet.bet_selections.length} typy`.replace(/([5-9]|\d\d) typy/, "$1 typów") : "Pojedynczy"}</span>
+          <span className="font-bold text-ink">{bet.shared_id ? "Wspólny kupon, " : ""}{bet.kind === "system" ? `System ${bet.system_k} z ${bet.bet_selections.length}` : bet.kind === "acca" ? `${sameGame ? "Kreator" : "AKO"}, ${bet.bet_selections.length} typy`.replace(/([5-9]|\d\d) typy/, "$1 typów") : "Pojedynczy"}</span>
           <span>{fmtDateTime(bet.placed_at)}</span>
         </div>
         <button onClick={() => setShare(true)} className="-mr-1.5 grid h-9 w-9 flex-none place-items-center rounded-lg text-mute transition-colors hover:bg-panel2 hover:text-ink" aria-label="Udostępnij kupon jako obrazek" title="Udostępnij jako obrazek"><Share2 size={16} /></button>
@@ -110,6 +111,7 @@ export function BetCard({ bet, live, readOnly, cash, onChanged }: { bet: BetRow;
         })}
       </ol>
 
+      {bet.note ? <p className="mx-4 mb-3 flex gap-2 rounded-xl bg-panel2/60 px-3 py-2 text-[13px] italic text-ink/85"><NotebookPen size={14} className="mt-0.5 flex-none text-mute" aria-label="Notatka" /><span className="min-w-0 break-words">{bet.note}</span></p> : null}
       <div className="ticket-cut" aria-hidden />
 
       <footer className="relative grid grid-cols-[auto_auto_minmax(0,1fr)] items-end gap-6 px-4 pb-4 pt-3 text-xs">
@@ -122,7 +124,7 @@ export function BetCard({ bet, live, readOnly, cash, onChanged }: { bet: BetRow;
           {pending ? (
             <><div className="text-mute">Możliwa wygrana</div><div className="num text-[26px] font-semibold leading-none text-accent">{fmtMoney(bet.potential_return)}</div></>
           ) : (
-            <><div className="text-mute">{bet.status === "won" ? "Wypłata" : bet.status === "cashed" ? "Wykup" : bet.status === "lost" ? "Wynik" : "Zwrot"}</div>
+            <><div className="text-mute">{bet.status === "won" ? (partial ? "Częściowa wygrana" : "Wypłata") : bet.status === "cashed" ? "Wykup" : bet.status === "lost" ? "Wynik" : "Zwrot"}</div>
               <div className={`num text-[26px] font-semibold leading-none ${bet.status === "won" ? "text-win" : bet.status === "lost" ? "text-loss" : bet.status === "cashed" ? "text-warn" : "text-ink"}`}>
                 {bet.status === "lost" ? `−${fmtMoney(bet.stake)}` : fmtMoney(bet.payout)}
               </div>
